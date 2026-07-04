@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Regression Testing PoC</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <main class="container">
+        <header>
+            <h1>Visual Regression Testing <span>PoC</span></h1>
+            <p>Compare baseline and current images using Pixelmatch and GMSD algorithms.</p>
+            <button id="toggleMockBtn" class="secondary-btn" style="margin-top: 1rem;">Try the Mock Generator</button>
+        </header>
+
+        <section id="mock-section" class="glass-panel hidden" style="margin-bottom: 2rem; padding: 2rem;">
+            <h2 class="section-title" style="margin-bottom: 1rem;">Mock Difference Generator</h2>
+            <p style="text-align: center; margin-bottom: 2rem; opacity: 0.8;">Upload a single image and select a subtle manipulation to automatically test the comparison engine.</p>
+            
+            <form id="mockForm">
+                <div class="mock-controls" style="display: flex; gap: 1rem; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                    <label for="mockType">Manipulation Type:</label>
+                    <select id="mockType" class="glass-input">
+                        <option value="noise">Subtle Noise</option>
+                        <option value="blur">Micro Blur (Anti-aliasing proxy)</option>
+                        <option value="color">Color/Brightness Shift (3%)</option>
+                        <option value="shift">1-Pixel Shift</option>
+                        <option value="compression">JPEG Compression Artifacts</option>
+                    </select>
+                </div>
+                
+                <div class="file-upload" id="drop-mock" style="height: 150px; max-width: 500px; margin: 0 auto 1.5rem auto;">
+                    <input type="file" id="mock-upload" accept="image/*" required>
+                    <div class="upload-content">
+                        <span class="icon">🖼️</span>
+                        <h3>Upload Base Image</h3>
+                    </div>
+                    <img class="preview" id="preview-mock" alt="Mock Preview">
+                </div>
+                
+                <button type="submit" class="primary-btn" id="generateMockBtn" disabled style="max-width: 300px; margin: 0 auto;">
+                    Generate & Compare
+                    <div class="loader" id="mock-loader"></div>
+                </button>
+            </form>
+        </section>
+
+        <section id="upload-section" class="upload-section glass-panel">
+            <form id="uploadForm">
+                <div class="upload-grid">
+                    <div class="file-upload" id="drop-baseline">
+                        <input type="file" id="baseline" accept="image/*" required>
+                        <div class="upload-content">
+                            <span class="icon">📁</span>
+                            <h3>Upload Baseline</h3>
+                            <p>Drag & Drop or Click</p>
+                        </div>
+                        <img class="preview" id="preview-baseline" alt="Baseline Preview">
+                    </div>
+
+                    <div class="file-upload" id="drop-current">
+                        <input type="file" id="current" accept="image/*" required>
+                        <div class="upload-content">
+                            <span class="icon">📁</span>
+                            <h3>Upload Current</h3>
+                            <p>Drag & Drop or Click</p>
+                        </div>
+                        <img class="preview" id="preview-current" alt="Current Preview">
+                    </div>
+                </div>
+                
+                <div class="parameters-section" style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                    <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                        <label for="pmThreshold" style="font-size: 0.9rem; opacity: 0.8; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                            Pixelmatch Threshold (0-1)
+                            <span class="info-icon" data-tooltip="Matching threshold, ranges from 0 to 1. Smaller values make the comparison more sensitive to color differences.">i</span>
+                        </label>
+                        <input type="number" id="pmThreshold" name="pmThreshold" class="glass-input" value="0.1" step="0.01" min="0" max="1" style="width: 180px;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                        <label for="pmAllowed" style="font-size: 0.9rem; opacity: 0.8; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                            Allowed PM Mismatches
+                            <span class="info-icon" data-tooltip="The exact number of mismatched pixels allowed before Pixelmatch considers the test a failure.">i</span>
+                        </label>
+                        <input type="number" id="pmAllowed" name="pmAllowed" class="glass-input" value="0" min="0" style="width: 180px;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                        <label for="gmsdThreshold" style="font-size: 0.9rem; opacity: 0.8; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                            GMSD Pass Threshold
+                            <span class="info-icon" data-tooltip="Maximum GMSD score to pass. GMSD measures structural deviation; 0 is identical, higher means more deviation.">i</span>
+                        </label>
+                        <input type="number" id="gmsdThreshold" name="gmsdThreshold" class="glass-input" value="0.05" step="0.001" min="0" style="width: 180px;">
+                    </div>
+                </div>
+
+                <button type="submit" class="primary-btn" id="compareBtn" disabled style="margin-top: 2rem;">
+                    Run Comparison
+                    <div class="loader" id="btn-loader"></div>
+                </button>
+            </form>
+        </section>
+
+        <section id="results-dashboard" class="results-dashboard hidden">
+            <h2 class="section-title">Results Dashboard</h2>
+
+            <!-- Verdicts -->
+            <div class="verdicts-panel glass-panel" style="margin-bottom: 2rem; padding: 1.5rem; text-align: center;">
+                <h3 style="margin-bottom: 1rem;">Final Verdicts</h3>
+                <div style="display: flex; justify-content: space-around; gap: 1rem; flex-wrap: wrap;">
+                    <div class="verdict-box">
+                        <h4>Pixelmatch Only</h4>
+                        <div id="verdict-pm" class="verdict-status">-</div>
+                    </div>
+                    <div class="verdict-box">
+                        <h4>GMSD Only</h4>
+                        <div id="verdict-gmsd" class="verdict-status">-</div>
+                    </div>
+                    <div class="verdict-box">
+                        <h4>Combined (PM -> GMSD)</h4>
+                        <div id="verdict-combined" class="verdict-status">-</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="results-grid">
+                <!-- Image Slider for Original Images -->
+                <div class="result-card glass-panel" style="grid-column: 1 / -1;">
+                    <h3>Baseline vs Current</h3>
+                    <p class="description">Slide to compare the original baseline with the current image.</p>
+                    <div class="image-slider-wrapper" id="original-slider" style="cursor: pointer;" title="Click to view fullscreen">
+                        <img id="res-baseline" src="" alt="Baseline Image" class="slider-image-base">
+                        <div class="slider-image-overlay" id="slider-overlay">
+                            <img id="res-current" src="" alt="Current Image">
+                        </div>
+                        <div class="slider-handle" id="slider-handle">
+                            <div class="slider-handle-line"></div>
+                            <div class="slider-handle-button">↔</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pixelmatch -->
+                <div class="result-card glass-panel highlight-card clickable-card" id="pixelmatch-card" title="Click to view fullscreen">
+                    <div class="card-header">
+                        <h3>Pixelmatch</h3>
+                        <div class="score-badge">
+                            Mismatch: <span id="pixelmatch-score" class="score-value">0</span> px
+                        </div>
+                    </div>
+                    <p class="description">Strict pixel-level comparison highlighting differences in red.</p>
+                    <div class="image-wrapper">
+                        <img id="res-pixelmatch" src="" alt="Pixelmatch Diff">
+                    </div>
+                </div>
+
+                <!-- GMSD -->
+                <div class="result-card glass-panel highlight-card clickable-card" id="gmsd-card" title="Click to view fullscreen">
+                    <div class="card-header">
+                        <h3>GMSD</h3>
+                        <div class="score-badge">
+                            Score: <span id="gmsd-score" class="score-value">0.0000</span>
+                        </div>
+                    </div>
+                    <p class="description">Gradient Magnitude Similarity Deviation. Lower is better. Shows structural deviation.</p>
+                    <div class="image-wrapper">
+                        <img id="res-gmsd" src="" alt="GMSD Heatmap">
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox-modal" class="lightbox hidden">
+        <span class="lightbox-close" id="lightbox-close">&times;</span>
+        <div class="lightbox-content" id="lightbox-content">
+            <!-- Content will be injected here dynamically -->
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
