@@ -55,6 +55,19 @@
             </div>
         </section>
 
+        <section id="filter-section" class="glass-panel hidden" style="margin-top: 2rem; padding: 1rem 2rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between;">
+            <div style="flex: 1;">
+                <input type="text" id="search-filter" class="glass-input" placeholder="Search tests by name..." style="width: 100%; max-width: 400px;">
+            </div>
+            <div style="display: flex; gap: 1rem;">
+                <select id="outcome-filter" class="glass-input">
+                    <option value="all">All Outcomes</option>
+                    <option value="passed">Passed</option>
+                    <option value="failed">Failed</option>
+                </select>
+            </div>
+        </section>
+
         <div id="dashboard-grid" class="dashboard-grid">
             <!-- Test cards will be injected here -->
         </div>
@@ -81,12 +94,36 @@
             const failedTestsEl = document.getElementById('failed-tests');
             const totalDurationEl = document.getElementById('total-duration');
 
+            const filterSection = document.getElementById('filter-section');
+            const searchFilter = document.getElementById('search-filter');
+            const outcomeFilter = document.getElementById('outcome-filter');
+
+            function filterTests() {
+                const query = searchFilter.value.toLowerCase();
+                const outcome = outcomeFilter.value;
+                const cards = dashboardGrid.querySelectorAll('.test-card');
+                
+                cards.forEach(card => {
+                    const matchName = card.dataset.name.includes(query);
+                    const matchOutcome = outcome === 'all' || card.dataset.outcome === outcome;
+                    if (matchName && matchOutcome) {
+                        card.style.display = 'flex';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            }
+
+            searchFilter.addEventListener('input', filterTests);
+            outcomeFilter.addEventListener('change', filterTests);
+
             runTestsBtn.addEventListener('click', async () => {
                 // UI state
                 runTestsBtn.disabled = true;
                 testLoader.style.display = 'block';
                 dashboardGrid.innerHTML = '';
                 statsSection.classList.add('hidden');
+                filterSection.classList.add('hidden');
 
                 try {
                     const response = await fetch('/api/tests/run');
@@ -109,6 +146,7 @@
 
             function renderDashboard(report) {
                 statsSection.classList.remove('hidden');
+                filterSection.classList.remove('hidden');
                 
                 // Update stats
                 const summary = report.summary || {};
@@ -169,12 +207,12 @@
                         let baseCurrentHTML = `
                             <div class="test-details" style="border-top: none; padding-top: 0; margin-top: 0;">
                                 <p style="margin-bottom: 0.5rem; font-size: 0.9rem; opacity: 0.8;">Test Inputs:</p>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                                    <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_baseline.png?t=${ts}')">
+                                <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                                    <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_baseline.png?t=${ts}')" style="flex: 1; margin-top: 0;">
                                         <span class="artifact-label">Baseline</span>
-                                        <img src="/test-artifacts/${identifier}_baseline.png?t=${ts}" onerror="this.parentElement.style.display='none'">
+                                        <img src="/test-artifacts/${identifier}_baseline.png?t=${ts}" onload="document.getElementById('btn-${identifier}').style.display='inline-block'" onerror="this.parentElement.style.display='none'">
                                     </div>
-                                    <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_current.png?t=${ts}')">
+                                    <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_current.png?t=${ts}')" style="flex: 1; margin-top: 0;">
                                         <span class="artifact-label">Current</span>
                                         <img src="/test-artifacts/${identifier}_current.png?t=${ts}" onerror="this.parentElement.style.display='none'">
                                     </div>
@@ -184,20 +222,20 @@
                         
                         if (!isPassed) {
                             detailsHTML = `
-                                <div class="test-details">
-                                    <p style="color: var(--accent-red); margin-bottom: 1rem; font-size: 0.9rem;">
+                                <div class="test-details" style="border-top: none; padding-top: 0; margin-top: 0;">
+                                    <p style="color: var(--accent-red); margin-bottom: 0.5rem; font-size: 0.9rem;">
                                         Assertion Failed. Review the visual heatmaps below:
                                     </p>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_ssim.png?t=${ts}')">
+                                    <div style="display: flex; gap: 1rem;">
+                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_ssim.png?t=${ts}')" style="flex: 1; margin-top: 0;">
                                             <span class="artifact-label">SSIM Diff</span>
                                             <img src="/test-artifacts/${identifier}_ssim.png?t=${ts}" onerror="this.parentElement.style.display='none'">
                                         </div>
-                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_gmsm.png?t=${ts}')">
+                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_gmsm.png?t=${ts}')" style="flex: 1; margin-top: 0;">
                                             <span class="artifact-label">GMSM Diff</span>
                                             <img src="/test-artifacts/${identifier}_gmsm.png?t=${ts}" onerror="this.parentElement.style.display='none'">
                                         </div>
-                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_pixelmatch.png?t=${ts}')" style="grid-column: 1 / -1;">
+                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_pixelmatch.png?t=${ts}')" style="flex: 1; margin-top: 0;">
                                             <span class="artifact-label">Pixelmatch Diff</span>
                                             <img src="/test-artifacts/${identifier}_pixelmatch.png?t=${ts}" onerror="this.parentElement.style.display='none'">
                                         </div>
@@ -208,18 +246,31 @@
 
                         const card = document.createElement('div');
                         card.className = 'test-card glass-panel';
+                        card.dataset.name = cleanName.toLowerCase();
+                        card.dataset.outcome = test.outcome.toLowerCase();
                         card.innerHTML = `
-                            <div class="test-card-header" style="margin-bottom: 0.5rem;">
-                                <div class="test-name">${cleanName}</div>
-                                <div class="test-badge ${badgeClass}">${test.outcome.toUpperCase()}</div>
+                            <div class="test-card-header" style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+                                <div style="display: flex; align-items: center; gap: 1rem;">
+                                    <div class="test-name" style="max-width: none;">${cleanName}</div>
+                                    <div class="test-badge ${badgeClass}">${test.outcome.toUpperCase()}</div>
+                                </div>
+                                <a href="/?test=${identifier}" id="btn-${identifier}" class="secondary-btn" style="padding: 0.4rem 1rem; font-size: 0.85rem; text-decoration: none; display: none;">Open in Evaluator</a>
                             </div>
-                            <div class="test-duration" style="margin-top: 0; margin-bottom: 0.5rem;">Execution Time: ${duration.toFixed(3)}s</div>
-                            <div style="display: flex; gap: 1.5rem; margin-bottom: 1rem; font-size: 0.95rem; background: rgba(255,255,255,0.05); padding: 0.5rem 1rem; border-radius: 8px;">
-                                <div><span style="opacity: 0.7">Expected Verdict:</span> <strong style="color: ${expectedColor}; margin-left: 0.3rem;">${expected}</strong></div>
-                                <div><span style="opacity: 0.7">Actual Verdict:</span> <strong style="color: ${actualColor}; margin-left: 0.3rem;">${actual}</strong></div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <div class="test-duration" style="margin-top: 0; margin-bottom: 0;">Execution Time: ${duration.toFixed(3)}s</div>
+                                <div style="display: flex; gap: 1.5rem; font-size: 0.95rem; background: rgba(255,255,255,0.05); padding: 0.4rem 1rem; border-radius: 8px;">
+                                    <div><span style="opacity: 0.7">Expected Verdict:</span> <strong style="color: ${expectedColor}; margin-left: 0.3rem;">${expected}</strong></div>
+                                    <div><span style="opacity: 0.7">Actual Verdict:</span> <strong style="color: ${actualColor}; margin-left: 0.3rem;">${actual}</strong></div>
+                                </div>
                             </div>
-                            ${baseCurrentHTML}
-                            ${detailsHTML}
+                            <div style="display: flex; gap: 2rem; align-items: stretch; margin-top: 0.5rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1.5rem;">
+                                <div style="flex: 2;">
+                                    ${baseCurrentHTML}
+                                </div>
+                                <div style="flex: 3;">
+                                    ${detailsHTML}
+                                </div>
+                            </div>
                         `;
                         dashboardGrid.appendChild(card);
                     });

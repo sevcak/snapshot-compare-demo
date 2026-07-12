@@ -99,7 +99,7 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
 def test_identical_images(record_property):
     record_property("expected", "PASS")
     base = generate_base_image()
-    assert_verdict(base, base, expected_pass=True, test_name="identical")
+    assert_verdict(base, base, expected_pass=True, test_name="identical_images")
 
 def test_localized_change(record_property):
     """A localized drawing must fail the test."""
@@ -117,7 +117,7 @@ def test_subpixel_shift_with_smoothing(record_property):
     base = generate_base_image()
     current = np.roll(base, 1, axis=0) # Shift down by 1 pixel
     
-    assert_verdict(base, current, expected_pass=True, test_name="subpixel_shift", smoothing_radius=21)
+    assert_verdict(base, current, expected_pass=True, test_name="subpixel_shift_with_smoothing", smoothing_radius=21)
 
 def test_subpixel_shift_without_smoothing(record_property):
     """A 1-pixel shift should FAIL when smoothing is disabled (which proves why smoothing is needed)."""
@@ -125,7 +125,7 @@ def test_subpixel_shift_without_smoothing(record_property):
     base = generate_base_image()
     current = np.roll(base, 1, axis=0)
     
-    assert_verdict(base, current, expected_pass=False, test_name="shift_no_smoothing", smoothing_radius=0)
+    assert_verdict(base, current, expected_pass=False, test_name="subpixel_shift_without_smoothing", smoothing_radius=0)
 
 def test_compression_noise(record_property):
     """Subtle global noise should PASS when smoothing is enabled."""
@@ -137,6 +137,7 @@ def test_compression_noise(record_property):
     current = np.clip(base + noise, 0, 255).astype(np.uint8)
     
     assert_verdict(base, current, expected_pass=True, test_name="compression_noise", smoothing_radius=11)
+
 
 # --- User Provided Test Cases ---
 

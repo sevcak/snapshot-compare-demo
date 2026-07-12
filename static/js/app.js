@@ -302,4 +302,45 @@ document.addEventListener('DOMContentLoaded', () => {
         openLightbox(this);
     });
 
+    // Auto-load test from dashboard if 'test' param is present
+    const urlParams = new URLSearchParams(window.location.search);
+    const testId = urlParams.get('test');
+    if (testId && baselineInput && currentInput) {
+        (async () => {
+            try {
+                const baseRes = await fetch(`/test-artifacts/${testId}_baseline.png`);
+                const currRes = await fetch(`/test-artifacts/${testId}_current.png`);
+                
+                if (!baseRes.ok || !currRes.ok) throw new Error("Artifacts not found. Please run the test suite first.");
+                
+                const baseBlob = await baseRes.blob();
+                const currBlob = await currRes.blob();
+                
+                const baseFile = new File([baseBlob], `${testId}_baseline.png`, { type: "image/png" });
+                const currFile = new File([currBlob], `${testId}_current.png`, { type: "image/png" });
+                
+                const dtBase = new DataTransfer();
+                dtBase.items.add(baseFile);
+                baselineInput.files = dtBase.files;
+                
+                const dtCurr = new DataTransfer();
+                dtCurr.items.add(currFile);
+                currentInput.files = dtCurr.files;
+                
+                baselineInput.dispatchEvent(new Event('change'));
+                currentInput.dispatchEvent(new Event('change'));
+                
+                // Clean up the URL
+                window.history.replaceState({}, document.title, "/");
+                
+                // Submit form automatically
+                form.dispatchEvent(new Event('submit'));
+                
+            } catch (err) {
+                console.error("Failed to auto-load test images:", err);
+                alert("Could not load test images. Did you run the Test Suite recently?");
+            }
+        })();
+    }
+
 });
