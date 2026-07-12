@@ -9,6 +9,8 @@ It also includes a built-in "Mock Generator" to artificially simulate realistic 
 * **Tier 2 - GMSM**: A computer vision algorithm that calculates the structural deviation between two images. It assigns a continuous score (where `0` is identical, and higher is worse), allowing visual regression tests to pass if the *structural* differences are imperceptible to the human eye.
 * **Tier 3 - SSIM**: A perceptual metric that quantifies image quality degradation, modeling how the human visual system perceives changes in structural information, luminance, and contrast.
 * **Interactive Results**: Features a unified pass/fail verdict system with tweakable thresholds, an interactive before/after image slider, and fullscreen lightbox zooming for inspecting sub-pixel differences.
+* **Automated Test Suite**: A `pytest` powered engine ensuring the comparison algorithms remain robust. It handles test cases from code generation as well as dynamic tests dropped into folder hierarchies.
+* **Test Dashboard**: A visual overview of the test suite's execution. Automatically renders SSIM, GMSM, and Pixelmatch heatmaps in-browser for any tests that fail their expected assertions.
 
 ## Prerequisites
 
@@ -62,4 +64,20 @@ Once the server is running, open your favorite web browser and navigate to:
 1. **Upload Images**: Drag and drop a Baseline image and a Current image into the designated drop zones.
 2. **Tweak Parameters**: Adjust the Pixelmatch and GMSD thresholds as needed for your tolerance levels.
 3. **Compare**: Click "Run Comparison". The dashboard will slide into view, revealing the overall pass/fail verdicts, an interactive before/after slider, and the individual heatmap visual diffs for both algorithms. Click on any image or slider to inspect it in fullscreen mode!
-4. **Mock Differences**: Use the "Need to generate a mock difference?" panel at the bottom to apply artificial noise, blurs, or shifts to a single image to see how the comparison algorithms behave.
+6. **Mock Differences**: Use the "Need to generate a mock difference?" panel at the bottom to apply artificial noise, blurs, or shifts to a single image to see how the comparison algorithms behave.
+
+## Test Dashboard
+
+The platform includes a test dashboard capable of executing the visual regression test suite and displaying visual feedback.
+
+1. Navigate to the [Test Dashboard](http://localhost:8000/dashboard) using the top navigation bar.
+2. Click **Run Test Suite**. This executes `pytest` via a backend endpoint and returns a structured JSON report.
+3. Review the test results. Every visual regression test has an **Expected Verdict** and an **Actual Verdict**.
+4. For tests that mismatch their expected behavior, you can examine the diffs via the embedded heatmaps and click them to open the full-size image in a lightbox.
+
+### Adding Custom Test Cases
+
+You can easily extend the test suite with your own images.
+* Drop pairs of images (`*_base.png` and `*_current.png`) into the `tests/data/expected_pass/` directory to assert they should pass the algorithm threshold.
+* Drop pairs of images into the `tests/data/expected_fail/` directory to assert they should fail.
+* Sub-folders are supported and will automatically define the test's display name on the dashboard!

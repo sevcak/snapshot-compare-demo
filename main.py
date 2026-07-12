@@ -4,14 +4,25 @@ from fastapi.staticfiles import StaticFiles
 import uvicorn
 from processing import compare_images, apply_mock_difference
 import base64
+import subprocess
+import json
+import os
 
 app = FastAPI(title="Visual Regression Testing PoC")
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+os.makedirs("tests/output", exist_ok=True)
+app.mount("/test-artifacts", StaticFiles(directory="tests/output"), name="test-artifacts")
+
 @app.get("/", response_class=HTMLResponse)
 async def get_index():
     with open("templates/index.html", "r", encoding="utf-8") as f:
+        return f.read()
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def get_dashboard():
+    with open("templates/dashboard.html", "r", encoding="utf-8") as f:
         return f.read()
 
 @app.post("/api/compare")
@@ -49,6 +60,22 @@ async def generate_mock_endpoint(image: UploadFile = File(...), mock_type: str =
     
     # Return as raw bytes (PNG)
     return Response(content=mocked_bytes, media_type="image/png")
+
+@app.get("/api/tests/run")
+async def run_tests():
+    report_path = "tests/output/report.json"
+    
+    # Run pytest using the venv executable
+    pytest_exe = os.path.join("venv", "bin", "pytest")
+    if not os.path.exists(pytest_exe):
+        pytest_exe = "pytest" # fallback
+        
+    subprocess.run([pytest_exe, "tests/test_evaluator.py", "--json-report", f"--json-report-file={report_path}"])
+    
+    if os.path.exists(report_path):
+        with open(report_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {"error": "Test report not generated"}
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

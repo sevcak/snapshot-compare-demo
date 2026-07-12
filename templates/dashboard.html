@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Dashboard - VRT Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="top-nav glass-panel">
+        <div class="nav-container">
+            <div class="nav-logo">VRT <span>Engine</span></div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Evaluator</a>
+                <a href="/dashboard" class="nav-link active">Test Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <main class="container">
+        <header>
+            <h1>Test <span>Dashboard</span></h1>
+            <p>Run the automated test suite and review visual regression failures.</p>
+            <button id="runTestsBtn" class="primary-btn" style="margin-top: 1rem; max-width: 300px; margin-left: auto; margin-right: auto;">
+                Run Test Suite
+                <div class="loader" id="test-loader"></div>
+            </button>
+        </header>
+
+        <section id="stats-section" class="glass-panel dashboard-stats hidden">
+            <div class="stat-item">
+                <div class="stat-value" id="total-tests">0</div>
+                <div class="stat-label">Total Tests</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="passed-tests" style="color: var(--accent-green);">0</div>
+                <div class="stat-label">Passed</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="failed-tests" style="color: var(--accent-red);">0</div>
+                <div class="stat-label">Failed</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="total-duration">0s</div>
+                <div class="stat-label">Duration</div>
+            </div>
+        </section>
+
+        <div id="dashboard-grid" class="dashboard-grid">
+            <!-- Test cards will be injected here -->
+        </div>
+    </main>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox-modal" class="lightbox hidden">
+        <span class="lightbox-close" id="lightbox-close">&times;</span>
+        <div class="lightbox-content" id="lightbox-content">
+            <!-- Content will be injected here dynamically -->
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const runTestsBtn = document.getElementById('runTestsBtn');
+            const testLoader = document.getElementById('test-loader');
+            const dashboardGrid = document.getElementById('dashboard-grid');
+            const statsSection = document.getElementById('stats-section');
+            
+            // Stats elements
+            const totalTestsEl = document.getElementById('total-tests');
+            const passedTestsEl = document.getElementById('passed-tests');
+            const failedTestsEl = document.getElementById('failed-tests');
+            const totalDurationEl = document.getElementById('total-duration');
+
+            runTestsBtn.addEventListener('click', async () => {
+                // UI state
+                runTestsBtn.disabled = true;
+                testLoader.style.display = 'block';
+                dashboardGrid.innerHTML = '';
+                statsSection.classList.add('hidden');
+
+                try {
+                    const response = await fetch('/api/tests/run');
+                    const data = await response.json();
+                    
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+
+                    renderDashboard(data);
+                } catch (error) {
+                    console.error('Error running tests:', error);
+                    alert("Failed to execute test suite.");
+                } finally {
+                    runTestsBtn.disabled = false;
+                    testLoader.style.display = 'none';
+                }
+            });
+
+            function renderDashboard(report) {
+                statsSection.classList.remove('hidden');
+                
+                // Update stats
+                const summary = report.summary || {};
+                totalTestsEl.textContent = summary.total || 0;
+                passedTestsEl.textContent = summary.passed || 0;
+                failedTestsEl.textContent = summary.failed || 0;
+                
+                // Duration handling
+                if (report.duration) {
+                    totalDurationEl.textContent = report.duration.toFixed(2) + 's';
+                } else if (summary.duration) {
+                    totalDurationEl.textContent = summary.duration.toFixed(2) + 's';
+                }
+
+                // Render test cards
+                if (report.tests && report.tests.length > 0) {
+                    report.tests.forEach(test => {
+                        // test.nodeid typically looks like "tests/test_evaluator.py::test_name"
+                        const parts = test.nodeid.split("::");
+                        let rawName = parts.length > 1 ? parts[1] : test.nodeid;
+                        
+                        // Parse parametrized names if present
+                        let cleanName = rawName;
+                        let extractedName = rawName;
+                        if (rawName.includes('[')) {
+                            const match = rawName.match(/\[(.*?)\]/);
+                            if (match) {
+                                extractedName = match[1].split('-').pop(); // Get last param
+                                cleanName = rawName.split('[')[0] + ` (${extractedName})`;
+                            }
+                        }
+
+                        const isPassed = test.outcome === 'passed';
+                        const badgeClass = isPassed ? 'pass' : 'fail';
+                        const duration = (test.setup?.duration || 0) + (test.call?.duration || 0);
+
+                        let expected = "UNKNOWN";
+                        if (test.user_properties) {
+                            const prop = test.user_properties.find(p => p.expected !== undefined);
+                            if (prop) expected = prop.expected;
+                        }
+                        
+                        let actual = expected;
+                        if (!isPassed) {
+                            actual = (expected === "PASS") ? "FAIL" : "PASS";
+                        }
+                        
+                        let expectedColor = expected === "PASS" ? "var(--success)" : "var(--danger)";
+                        let actualColor = actual === "PASS" ? "var(--success)" : "var(--danger)";
+
+                        let detailsHTML = '';
+                        let identifier = extractedName;
+                        if (!rawName.includes('[')) {
+                            identifier = rawName.replace('test_', '');
+                        }
+                        const ts = new Date().getTime();
+
+                        let baseCurrentHTML = `
+                            <div class="test-details" style="border-top: none; padding-top: 0; margin-top: 0;">
+                                <p style="margin-bottom: 0.5rem; font-size: 0.9rem; opacity: 0.8;">Test Inputs:</p>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                                    <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_baseline.png?t=${ts}')">
+                                        <span class="artifact-label">Baseline</span>
+                                        <img src="/test-artifacts/${identifier}_baseline.png?t=${ts}" onerror="this.parentElement.style.display='none'">
+                                    </div>
+                                    <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_current.png?t=${ts}')">
+                                        <span class="artifact-label">Current</span>
+                                        <img src="/test-artifacts/${identifier}_current.png?t=${ts}" onerror="this.parentElement.style.display='none'">
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                        
+                        if (!isPassed) {
+                            detailsHTML = `
+                                <div class="test-details">
+                                    <p style="color: var(--accent-red); margin-bottom: 1rem; font-size: 0.9rem;">
+                                        Assertion Failed. Review the visual heatmaps below:
+                                    </p>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_ssim.png?t=${ts}')">
+                                            <span class="artifact-label">SSIM Diff</span>
+                                            <img src="/test-artifacts/${identifier}_ssim.png?t=${ts}" onerror="this.parentElement.style.display='none'">
+                                        </div>
+                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_gmsm.png?t=${ts}')">
+                                            <span class="artifact-label">GMSM Diff</span>
+                                            <img src="/test-artifacts/${identifier}_gmsm.png?t=${ts}" onerror="this.parentElement.style.display='none'">
+                                        </div>
+                                        <div class="test-artifact" onclick="openLightbox('/test-artifacts/${identifier}_pixelmatch.png?t=${ts}')" style="grid-column: 1 / -1;">
+                                            <span class="artifact-label">Pixelmatch Diff</span>
+                                            <img src="/test-artifacts/${identifier}_pixelmatch.png?t=${ts}" onerror="this.parentElement.style.display='none'">
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }
+
+                        const card = document.createElement('div');
+                        card.className = 'test-card glass-panel';
+                        card.innerHTML = `
+                            <div class="test-card-header" style="margin-bottom: 0.5rem;">
+                                <div class="test-name">${cleanName}</div>
+                                <div class="test-badge ${badgeClass}">${test.outcome.toUpperCase()}</div>
+                            </div>
+                            <div class="test-duration" style="margin-top: 0; margin-bottom: 0.5rem;">Execution Time: ${duration.toFixed(3)}s</div>
+                            <div style="display: flex; gap: 1.5rem; margin-bottom: 1rem; font-size: 0.95rem; background: rgba(255,255,255,0.05); padding: 0.5rem 1rem; border-radius: 8px;">
+                                <div><span style="opacity: 0.7">Expected Verdict:</span> <strong style="color: ${expectedColor}; margin-left: 0.3rem;">${expected}</strong></div>
+                                <div><span style="opacity: 0.7">Actual Verdict:</span> <strong style="color: ${actualColor}; margin-left: 0.3rem;">${actual}</strong></div>
+                            </div>
+                            ${baseCurrentHTML}
+                            ${detailsHTML}
+                        `;
+                        dashboardGrid.appendChild(card);
+                    });
+                }
+            }
+
+            // Lightbox logic
+            const lightbox = document.getElementById('lightbox-modal');
+            const lightboxClose = document.getElementById('lightbox-close');
+            const lightboxContent = document.getElementById('lightbox-content');
+
+            window.openLightbox = function(src) {
+                lightboxContent.innerHTML = `<img src="${src}">`;
+                lightbox.classList.add('visible');
+                lightbox.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeLightbox() {
+                lightbox.classList.add('hidden');
+                lightbox.classList.remove('visible');
+                document.body.style.overflow = 'auto';
+                lightboxContent.innerHTML = '';
+            }
+
+            lightboxClose.addEventListener('click', closeLightbox);
+            lightbox.addEventListener('click', (e) => {
+                if (e.target === lightbox || e.target === lightboxContent) closeLightbox();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeLightbox();
+            });
+        });
+    </script>
+</body>
+</html>

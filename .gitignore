@@ -37,3 +37,7 @@ share/python-wheels/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Pytest and Test Outputs
+.pytest_cache/
+tests/output/
