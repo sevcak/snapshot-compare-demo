@@ -20,7 +20,9 @@ async def compare_endpoint(
     current: UploadFile = File(...),
     pm_threshold: float = Form(0.1),
     pm_allowed: int = Form(0),
-    gmsd_threshold: float = Form(0.05)
+    gmsm_threshold: float = Form(0.05),
+    ssim_threshold: float = Form(0.95),
+    smoothing_radius: int = Form(11)
 ):
     baseline_bytes = await baseline.read()
     current_bytes = await current.read()
@@ -31,7 +33,9 @@ async def compare_endpoint(
         current_bytes, 
         pm_threshold=pm_threshold, 
         pm_allowed=pm_allowed, 
-        gmsd_threshold=gmsd_threshold
+        gmsm_threshold=gmsm_threshold,
+        ssim_threshold=ssim_threshold,
+        smoothing_radius=smoothing_radius
     )
     
     return results

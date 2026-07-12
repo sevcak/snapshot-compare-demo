@@ -1,12 +1,13 @@
 # Visual Regression Testing PoC
 
-This project is a Proof of Concept (PoC) web application for comparing visual regression testing algorithms. It allows you to upload a baseline image and a current image to compare them side-by-side using two distinct methodologies: strict pixel matching (Pixelmatch) and Gradient Magnitude Similarity Deviation (GMSD). 
+This project is a fast, interactive Proof of Concept (PoC) web application for visual regression testing. It compares a baseline image against a current image using Pixelmatch, Gradient Magnitude Similarity Mean (GMSM), and Structural Similarity Index Measure (SSIM) to detect both subtle UI differences and structural regressions.
 
 It also includes a built-in "Mock Generator" to artificially simulate realistic image differences (like color shifts, 1-pixel shifts, blur, or noise) on an image to test how the two algorithms respond.
 
 ## Core Features
 * **Tier 1 - Pixelmatch**: A strict 1-to-1 pixel comparison tool that highlights exactly which pixels differ. Great for absolute exactness, but prone to failing over imperceptible anti-aliasing rendering differences across browsers.
-* **Tier 2 - GMSD**: A computer vision algorithm that calculates the structural deviation between two images. It assigns a continuous score (where `0` is identical, and higher is worse), allowing visual regression tests to pass if the *structural* differences are imperceptible to the human eye.
+* **Tier 2 - GMSM**: A computer vision algorithm that calculates the structural deviation between two images. It assigns a continuous score (where `0` is identical, and higher is worse), allowing visual regression tests to pass if the *structural* differences are imperceptible to the human eye.
+* **Tier 3 - SSIM**: A perceptual metric that quantifies image quality degradation, modeling how the human visual system perceives changes in structural information, luminance, and contrast.
 * **Interactive Results**: Features a unified pass/fail verdict system with tweakable thresholds, an interactive before/after image slider, and fullscreen lightbox zooming for inspecting sub-pixel differences.
 
 ## Prerequisites
@@ -45,7 +46,7 @@ With the virtual environment activated, install the required Python packages usi
 ```bash
 pip install -r requirements.txt
 ```
-*Note: This will install `fastapi`, `uvicorn`, `pixelmatch`, `opencv-python-headless`, `scipy`, `numpy`, and `Pillow`.*
+*Note: This will install `fastapi`, `uvicorn`, `pixelmatch`, `opencv-python-headless`, `scikit-image` (For SSIM computation), `numpy`, and `Pillow`.*
 
 ### 4. Run the application
 Start the FastAPI backend server using Uvicorn:

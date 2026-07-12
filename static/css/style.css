@@ -266,7 +266,7 @@ header p {
     bottom: 150%;
     left: 50%;
     transform: translateX(-50%) translateY(10px);
-    background: rgba(15, 23, 42, 0.95);
+    background: rgba(15, 23, 42, 1);
     color: white;
     padding: 0.8rem;
     border-radius: 8px;

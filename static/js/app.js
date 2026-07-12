@@ -105,7 +105,9 @@ document.addEventListener('DOMContentLoaded', () => {
         formData.append('current', currentInput.files[0]);
         formData.append('pm_threshold', document.getElementById('pmThreshold').value);
         formData.append('pm_allowed', document.getElementById('pmAllowed').value);
-        formData.append('gmsd_threshold', document.getElementById('gmsdThreshold').value);
+        formData.append('gmsm_threshold', document.getElementById('gmsmThreshold').value);
+        formData.append('ssim_threshold', document.getElementById('ssimThreshold').value);
+        formData.append('smoothing_radius', document.getElementById('smoothingRadius').value);
 
         try {
             const response = await fetch('/api/compare', {
@@ -127,9 +129,13 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('res-pixelmatch').src = data.pixelmatch.diff_image;
             document.getElementById('pixelmatch-score').innerText = data.pixelmatch.score.toLocaleString();
             
-            // GMSD
-            document.getElementById('res-gmsd').src = data.gmsd.diff_image;
-            document.getElementById('gmsd-score').innerText = data.gmsd.score.toFixed(5);
+            // GMSM
+            document.getElementById('res-gmsm').src = data.gmsm.diff_image;
+            document.getElementById('gmsm-score').innerText = data.gmsm.score.toFixed(5);
+            
+            // SSIM
+            document.getElementById('res-ssim').src = data.ssim.diff_image;
+            document.getElementById('ssim-score').innerText = data.ssim.score.toFixed(5);
             
             // Verdicts Update function
             const updateVerdict = (id, passed) => {
@@ -139,7 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             updateVerdict('verdict-pm', data.verdicts.pixelmatch_only);
-            updateVerdict('verdict-gmsd', data.verdicts.gmsd_only);
+            updateVerdict('verdict-gmsm', data.verdicts.gmsm_only);
+            updateVerdict('verdict-ssim', data.verdicts.ssim_only);
             updateVerdict('verdict-combined', data.verdicts.combined);
 
             // Show Dashboard
@@ -281,7 +288,11 @@ document.addEventListener('DOMContentLoaded', () => {
         openLightbox(this.querySelector('img'));
     });
     
-    document.getElementById('gmsd-card').addEventListener('click', function(e) {
+    document.getElementById('gmsm-card').addEventListener('click', function(e) {
+        openLightbox(this.querySelector('img'));
+    });
+
+    document.getElementById('ssim-card').addEventListener('click', function(e) {
         openLightbox(this.querySelector('img'));
     });
 

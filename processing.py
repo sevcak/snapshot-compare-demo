@@ -4,6 +4,68 @@ from PIL import Image, ImageEnhance, ImageFilter
 import numpy as np
 import cv2
 from pixelmatch.contrib.PIL import pixelmatch
+from skimage.metrics import structural_similarity as ssim
+
+def crop_to_content(img1, img2):
+    """
+    Finds the union bounding box of non-empty content in both images and crops them.
+    Empty content is defined as purely white (255, 255, 255) or purely transparent (alpha=0).
+    """
+    arr1 = np.array(img1)
+    arr2 = np.array(img2)
+    
+    def get_mask(arr):
+        if arr.shape[2] == 4:
+            alpha_mask = arr[..., 3] > 0
+            color_mask = np.any(arr[..., :3] < 255, axis=2)
+            return alpha_mask & color_mask
+        else:
+            return np.any(arr < 255, axis=2)
+
+    mask1 = get_mask(arr1)
+    mask2 = get_mask(arr2)
+    
+    union_mask = mask1 | mask2
+    
+    coords = np.argwhere(union_mask)
+    if coords.size == 0:
+        return img1, img2
+    
+    y_min, x_min = coords.min(axis=0)
+    y_max, x_max = coords.max(axis=0)
+    
+    box = (int(x_min), int(y_min), int(x_max) + 1, int(y_max) + 1)
+    return img1.crop(box), img2.crop(box)
+
+def get_worst_patch_score(metric_map, patch_size=64, find_min=True):
+    """
+    Splits the metric map into patch_size x patch_size blocks,
+    computes the mean of each block, and returns the minimum (or maximum) block mean.
+    Uses padding if dimensions are not perfectly divisible.
+    """
+    h, w = metric_map.shape
+    
+    # Calculate padding needed
+    pad_h = (patch_size - h % patch_size) % patch_size
+    pad_w = (patch_size - w % patch_size) % patch_size
+    
+    # Pad with the "best" possible value so padded areas don't affect the worst score
+    # For SSIM (find_min=True), best is 1.0. For GMS (find_min=False), best is 0.0.
+    pad_value = 1.0 if find_min else 0.0
+    padded_map = np.pad(metric_map, ((0, pad_h), (0, pad_w)), mode='constant', constant_values=pad_value)
+    
+    new_h, new_w = padded_map.shape
+    
+    # Reshape into blocks: (num_blocks_y, patch_size, num_blocks_x, patch_size)
+    blocks = padded_map.reshape(new_h // patch_size, patch_size, new_w // patch_size, patch_size)
+    
+    # Calculate mean over the patch dimensions (axis 1 and 3)
+    block_means = blocks.mean(axis=(1, 3))
+    
+    if find_min:
+        return float(np.min(block_means))
+    else:
+        return float(np.max(block_means))
 
 def encode_image(img_obj):
     """Encodes a PIL Image or numpy array to a base64 string."""
@@ -13,9 +75,9 @@ def encode_image(img_obj):
     img_obj.save(buffer, format="PNG")
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
-def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsd_threshold: float = 0.05):
+def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11):
     """
-    Main comparison function that runs both Pixelmatch and GMSD.
+    Main comparison function that runs Pixelmatch, GMSM, and SSIM.
     Returns a dictionary with scores, verdicts, and base64 encoded result images.
     """
     baseline_img = Image.open(io.BytesIO(baseline_bytes)).convert("RGBA")
@@ -25,25 +87,41 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
     if baseline_img.size != current_img.size:
         current_img = current_img.resize(baseline_img.size)
 
-    # 1. Pixelmatch
+    # 1. Bounding Box Cropping
+    baseline_img, current_img = crop_to_content(baseline_img, current_img)
+
+    # 2. Pixelmatch
     diff_img = Image.new("RGBA", baseline_img.size)
     # includeAA ignores anti-aliasing pixels
     pixelmatch_score = pixelmatch(baseline_img, current_img, diff_img, threshold=pm_threshold, includeAA=True)
     pixelmatch_b64 = encode_image(diff_img)
     
-    # 2. GMSD
+    # Pre-process for GMSM & SSIM (grayscale)
     baseline_cv = cv2.cvtColor(np.array(baseline_img), cv2.COLOR_RGBA2GRAY)
     current_cv = cv2.cvtColor(np.array(current_img), cv2.COLOR_RGBA2GRAY)
     
-    gmsd_score, gmsd_heatmap = run_gmsd(baseline_cv, current_cv)
-    gmsd_b64 = encode_image(gmsd_heatmap)
+    # Apply Gaussian Blur if smoothing_radius > 0
+    if smoothing_radius > 0:
+        # Ensure radius is odd
+        r = smoothing_radius if smoothing_radius % 2 != 0 else smoothing_radius + 1
+        baseline_cv = cv2.GaussianBlur(baseline_cv, (r, r), 0)
+        current_cv = cv2.GaussianBlur(current_cv, (r, r), 0)
     
-    # 3. Verdicts
+    # 3. GMSM
+    gmsm_score, gmsm_heatmap = run_gmsm(baseline_cv, current_cv)
+    gmsm_b64 = encode_image(gmsm_heatmap)
+    
+    # 4. SSIM
+    ssim_score, ssim_heatmap = run_ssim(baseline_cv, current_cv)
+    ssim_b64 = encode_image(ssim_heatmap)
+    
+    # 5. Verdicts
     pm_pass = pixelmatch_score <= pm_allowed
-    gmsd_pass = gmsd_score <= gmsd_threshold
-    combined_pass = pm_pass or gmsd_pass
+    gmsm_pass = gmsm_score <= gmsm_threshold
+    ssim_pass = ssim_score >= ssim_threshold
+    combined_pass = pm_pass or gmsm_pass or ssim_pass
     
-    # 4. Base images encoded for the frontend
+    # 6. Base images encoded for the frontend
     baseline_b64 = encode_image(baseline_img)
     current_b64 = encode_image(current_img)
     
@@ -55,21 +133,27 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
             "diff_image": f"data:image/png;base64,{pixelmatch_b64}",
             "passed": pm_pass
         },
-        "gmsd": {
-            "score": gmsd_score,
-            "diff_image": f"data:image/png;base64,{gmsd_b64}",
-            "passed": gmsd_pass
+        "gmsm": {
+            "score": gmsm_score,
+            "diff_image": f"data:image/png;base64,{gmsm_b64}",
+            "passed": gmsm_pass
+        },
+        "ssim": {
+            "score": ssim_score,
+            "diff_image": f"data:image/png;base64,{ssim_b64}",
+            "passed": ssim_pass
         },
         "verdicts": {
             "pixelmatch_only": pm_pass,
-            "gmsd_only": gmsd_pass,
+            "gmsm_only": gmsm_pass,
+            "ssim_only": ssim_pass,
             "combined": combined_pass
         }
     }
 
-def run_gmsd(img1, img2):
+def run_gmsm(img1, img2):
     """
-    Computes the GMSD metric and returns the score and a colored heatmap.
+    Computes the GMSM metric and returns the score and a colored heatmap.
     img1, img2: Grayscale images as numpy arrays.
     """
     img1 = img1.astype(np.float32)
@@ -93,8 +177,8 @@ def run_gmsd(img1, img2):
     c = 170.0 # Constant from the original paper to ensure stability
     gms = (2 * mag1 * mag2 + c) / (mag1**2 + mag2**2 + c)
     
-    # GMSD is the standard deviation of GMS map
-    gmsd_score = np.std(gms)
+    # GMSM is now the max block mean (worst patch) instead of global mean
+    gmsm_score = get_worst_patch_score(gms, patch_size=64, find_min=False)
     
     # To visualize structural differences, we invert the GMS map (1 = similar, 0 = different)
     # We want differences to be highlighted
@@ -109,7 +193,28 @@ def run_gmsd(img1, img2):
     # Convert BGR (OpenCV default) to RGB for PIL processing
     heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
     
-    return float(gmsd_score), heatmap_rgb
+    return float(gmsm_score), heatmap_rgb
+
+def run_ssim(img1, img2):
+    """
+    Computes SSIM and returns the score and a colored heatmap.
+    """
+    img1 = img1.astype(np.float32)
+    img2 = img2.astype(np.float32)
+    
+    score, diff = ssim(img1, img2, full=True, data_range=255)
+    
+    # SSIM is now the min block mean (worst patch) instead of global mean
+    patch_score = get_worst_patch_score(diff, patch_size=64, find_min=True)
+    
+    # diff is between -1 and 1. Normalize to 0-1 for visualization
+    diff_normalized = (diff + 1) / 2
+    diff_normalized = (diff_normalized * 255).astype(np.uint8)
+    
+    heatmap = cv2.applyColorMap(diff_normalized, cv2.COLORMAP_VIRIDIS)
+    heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
+    
+    return float(patch_score), heatmap_rgb
 
 def apply_mock_difference(image_bytes: bytes, mock_type: str):
     """
