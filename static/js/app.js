@@ -108,6 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formData.append('gmsm_threshold', document.getElementById('gmsmThreshold').value);
         formData.append('ssim_threshold', document.getElementById('ssimThreshold').value);
         formData.append('smoothing_radius', document.getElementById('smoothingRadius').value);
+        formData.append('patch_size', document.getElementById('patchSize').value);
 
         try {
             const response = await fetch('/api/compare', {

@@ -107,26 +107,33 @@
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
                         <label for="gmsmThreshold" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             GMSM Pass Threshold
-                            <span class="info-icon" data-tooltip="Maximum GMSM score to pass (Evaluates worst 64x64 patch). GMSM measures structural deviation; 0 is identical, higher means more deviation.">i</span>
+                            <span class="info-icon" data-tooltip="Maximum GMSM score to pass (evaluates structural deviation on the worst patch). 0 is identical, higher means more deviation.">i</span>
                         </label>
                         <input type="number" id="gmsmThreshold" name="gmsmThreshold" class="glass-input" value="0.05" step="0.001" min="0" style="width: 180px;">
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
                         <label for="ssimThreshold" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             SSIM Pass Threshold
-                            <span class="info-icon" data-tooltip="Minimum SSIM score to pass (Evaluates worst 64x64 patch). 1.0 is identical, 0.0 is completely different.">i</span>
+                            <span class="info-icon" data-tooltip="Minimum SSIM score to pass (evaluates structural similarity on the worst patch). 1.0 is identical, 0.0 is completely different.">i</span>
                         </label>
                         <input type="number" id="ssimThreshold" name="ssimThreshold" class="glass-input" value="0.95" step="0.01" min="0" max="1" style="width: 180px;">
                     </div>
                 </div>
 
-                <div style="margin-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1rem;">
+                <div style="margin-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
                         <label for="smoothingRadius" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             Smoothing Radius (px)
                             <span class="info-icon" data-tooltip="Gaussian blur radius applied before SSIM/GMSM comparison. High values (e.g. 11 or 21) eliminate false negatives from 1-pixel camera shifts or compression artifacts, but keep drawn objects detectable. 0 = disabled.">i</span>
                         </label>
                         <input type="number" id="smoothingRadius" name="smoothingRadius" class="glass-input" value="11" step="1" min="0" style="width: 180px;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                        <label for="patchSize" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                            Worst Patch Size (px)
+                            <span class="info-icon" data-tooltip="Size of the local blocks to evaluate worst-case structural similarity. Smaller values (e.g. 16 or 32) make the evaluator highly sensitive to small localized changes (like cursor animations), while larger values (e.g. 64) average out local differences.">i</span>
+                        </label>
+                        <input type="number" id="patchSize" name="patchSize" class="glass-input" value="32" step="1" min="4" style="width: 180px;">
                     </div>
                 </div>
 
@@ -136,10 +143,10 @@
                 </button>
             </form>
         </section>
-
+ 
         <section id="results-dashboard" class="results-dashboard hidden">
             <h2 class="section-title">Results Dashboard</h2>
-
+ 
             <!-- Verdicts -->
             <div class="verdicts-panel glass-panel" style="margin-bottom: 2rem; padding: 1.5rem; text-align: center;">
                 <h3 style="margin-bottom: 1rem;">Final Verdicts</h3>
@@ -179,7 +186,7 @@
                         </div>
                     </div>
                 </div>
-
+ 
                 <!-- Pixelmatch -->
                 <div class="result-card glass-panel highlight-card clickable-card" id="pixelmatch-card" title="Click to view fullscreen">
                     <div class="card-header">
@@ -193,7 +200,7 @@
                         <img id="res-pixelmatch" src="" alt="Pixelmatch Diff">
                     </div>
                 </div>
-
+ 
                 <!-- GMSM -->
                 <div class="result-card glass-panel highlight-card clickable-card" id="gmsm-card" title="Click to view fullscreen">
                     <div class="card-header">
@@ -202,12 +209,12 @@
                             Score: <span id="gmsm-score" class="score-value">0.0000</span>
                         </div>
                     </div>
-                    <p class="description">Gradient Magnitude Similarity Mean of the worst 64x64 patch. Lower is better. Shows structural deviation.</p>
+                    <p class="description">Gradient Magnitude Similarity Deviation of the worst patch. Lower is better. Shows structural deviation.</p>
                     <div class="image-wrapper">
                         <img id="res-gmsm" src="" alt="GMSM Heatmap">
                     </div>
                 </div>
-
+ 
                 <!-- SSIM -->
                 <div class="result-card glass-panel highlight-card clickable-card" id="ssim-card" title="Click to view fullscreen">
                     <div class="card-header">
@@ -216,7 +223,7 @@
                             Score: <span id="ssim-score" class="score-value">0.0000</span>
                         </div>
                     </div>
-                    <p class="description">Structural Similarity Index of the worst 64x64 patch. Higher is better (1.0 = identical).</p>
+                    <p class="description">Structural Similarity Index of the worst patch. Higher is better (1.0 = identical).</p>
                     <div class="image-wrapper">
                         <img id="res-ssim" src="" alt="SSIM Heatmap">
                     </div>

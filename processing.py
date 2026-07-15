@@ -75,7 +75,7 @@ def encode_image(img_obj):
     img_obj.save(buffer, format="PNG")
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
-def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11):
+def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11, patch_size: int = 32):
     """
     Main comparison function that runs Pixelmatch, GMSM, and SSIM.
     Returns a dictionary with scores, verdicts, and base64 encoded result images.
@@ -108,11 +108,11 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
         current_cv = cv2.GaussianBlur(current_cv, (r, r), 0)
     
     # 3. GMSM
-    gmsm_score, gmsm_heatmap = run_gmsm(baseline_cv, current_cv)
+    gmsm_score, gmsm_heatmap = run_gmsm(baseline_cv, current_cv, patch_size=patch_size)
     gmsm_b64 = encode_image(gmsm_heatmap)
     
     # 4. SSIM
-    ssim_score, ssim_heatmap = run_ssim(baseline_cv, current_cv)
+    ssim_score, ssim_heatmap = run_ssim(baseline_cv, current_cv, patch_size=patch_size)
     ssim_b64 = encode_image(ssim_heatmap)
     
     # 5. Verdicts
@@ -151,7 +151,7 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
         }
     }
 
-def run_gmsm(img1, img2):
+def run_gmsm(img1, img2, patch_size=32):
     """
     Computes the GMSM metric and returns the score and a colored heatmap.
     img1, img2: Grayscale images as numpy arrays.
@@ -177,8 +177,8 @@ def run_gmsm(img1, img2):
     c = 170.0 # Constant from the original paper to ensure stability
     gms = (2 * mag1 * mag2 + c) / (mag1**2 + mag2**2 + c)
     
-    # GMSM is now the max block mean (worst patch) instead of global mean
-    gmsm_score = get_worst_patch_score(gms, patch_size=64, find_min=False)
+    # GMSM is now the max block mean (worst patch) of the deviation (1 - gms)
+    gmsm_score = get_worst_patch_score(1 - gms, patch_size=patch_size, find_min=False)
     
     # To visualize structural differences, we invert the GMS map (1 = similar, 0 = different)
     # We want differences to be highlighted
@@ -195,7 +195,7 @@ def run_gmsm(img1, img2):
     
     return float(gmsm_score), heatmap_rgb
 
-def run_ssim(img1, img2):
+def run_ssim(img1, img2, patch_size=32):
     """
     Computes SSIM and returns the score and a colored heatmap.
     """
@@ -205,7 +205,7 @@ def run_ssim(img1, img2):
     score, diff = ssim(img1, img2, full=True, data_range=255)
     
     # SSIM is now the min block mean (worst patch) instead of global mean
-    patch_score = get_worst_patch_score(diff, patch_size=64, find_min=True)
+    patch_score = get_worst_patch_score(diff, patch_size=patch_size, find_min=True)
     
     # diff is between -1 and 1. Normalize to 0-1 for visualization
     diff_normalized = (diff + 1) / 2

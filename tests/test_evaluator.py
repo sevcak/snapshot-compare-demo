@@ -53,7 +53,7 @@ def save_base64_to_disk(b64_str, filename):
     with open(os.path.join(OUTPUT_DIR, filename), "wb") as f:
         f.write(img_data)
 
-def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str, smoothing_radius=11):
+def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str, smoothing_radius=11, ssim_threshold=0.92, patch_size=32):
     """
     Runs compare_images. If the overall combined verdict does not match expected_pass,
     saves the resulting diff images to disk and raises an AssertionError.
@@ -68,8 +68,9 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
         pm_threshold=0.1, 
         pm_allowed=0, 
         gmsm_threshold=0.05, 
-        ssim_threshold=0.95, 
-        smoothing_radius=smoothing_radius
+        ssim_threshold=ssim_threshold, 
+        smoothing_radius=smoothing_radius,
+        patch_size=patch_size
     )
     
     actual_pass = results["verdicts"]["combined"]

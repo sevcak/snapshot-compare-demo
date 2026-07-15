@@ -33,7 +33,8 @@ async def compare_endpoint(
     pm_allowed: int = Form(0),
     gmsm_threshold: float = Form(0.05),
     ssim_threshold: float = Form(0.95),
-    smoothing_radius: int = Form(11)
+    smoothing_radius: int = Form(11),
+    patch_size: int = Form(32)
 ):
     baseline_bytes = await baseline.read()
     current_bytes = await current.read()
@@ -46,7 +47,8 @@ async def compare_endpoint(
         pm_allowed=pm_allowed, 
         gmsm_threshold=gmsm_threshold,
         ssim_threshold=ssim_threshold,
-        smoothing_radius=smoothing_radius
+        smoothing_radius=smoothing_radius,
+        patch_size=patch_size
     )
     
     return results
