@@ -156,6 +156,10 @@
                         <div id="verdict-pm" class="verdict-status">-</div>
                     </div>
                     <div class="verdict-box">
+                        <h4>Hybrid Metric</h4>
+                        <div id="verdict-hybrid" class="verdict-status">-</div>
+                    </div>
+                    <div class="verdict-box">
                         <h4>GMSM Only</h4>
                         <div id="verdict-gmsm" class="verdict-status">-</div>
                     </div>
@@ -195,9 +199,23 @@
                             Mismatch: <span id="pixelmatch-score" class="score-value">0</span> px
                         </div>
                     </div>
-                    <p class="description">Strict pixel-level comparison highlighting differences in red.</p>
+                    <p class="description">Strict pixel-level comparison highlighting all differences in red.</p>
                     <div class="image-wrapper">
                         <img id="res-pixelmatch" src="" alt="Pixelmatch Diff">
+                    </div>
+                </div>
+ 
+                <!-- Hybrid Metric -->
+                <div class="result-card glass-panel highlight-card clickable-card" id="hybrid-card" title="Click to view fullscreen">
+                    <div class="card-header">
+                        <h3>Hybrid Metric</h3>
+                        <div class="score-badge">
+                            Flat Diffs: <span id="hybrid-score" class="score-value">0</span> px
+                        </div>
+                    </div>
+                    <p class="description">Gradient-masked Pixelmatch. Highlights color shifts in Red and edge noise (AA) in Yellow.</p>
+                    <div class="image-wrapper">
+                        <img id="res-hybrid" src="" alt="Hybrid Diff">
                     </div>
                 </div>
  

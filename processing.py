@@ -100,12 +100,35 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
     baseline_cv = cv2.cvtColor(np.array(baseline_img), cv2.COLOR_RGBA2GRAY)
     current_cv = cv2.cvtColor(np.array(current_img), cv2.COLOR_RGBA2GRAY)
     
-    # Apply Gaussian Blur if smoothing_radius > 0
+    # Hybrid Metric (Gradient-Masked Pixelmatch) MUST use unblurred gradients
+    mag_base = get_gradient_magnitude(baseline_cv.astype(np.float32))
+    mag_curr = get_gradient_magnitude(current_cv.astype(np.float32))
+    max_mag = np.maximum(mag_base, mag_curr)
+    
+    # Apply Gaussian Blur if smoothing_radius > 0 (for SSIM and GMSM)
     if smoothing_radius > 0:
         # Ensure radius is odd
         r = smoothing_radius if smoothing_radius % 2 != 0 else smoothing_radius + 1
         baseline_cv = cv2.GaussianBlur(baseline_cv, (r, r), 0)
         current_cv = cv2.GaussianBlur(current_cv, (r, r), 0)
+        
+    diff_np = np.array(diff_img)
+    # Default pixelmatch diff color is (255, 0, 0, 255)
+    is_diff = (diff_np[:, :, 0] == 255) & (diff_np[:, :, 1] == 0) & (diff_np[:, :, 2] == 0) & (diff_np[:, :, 3] == 255)
+    
+    diff_mags = max_mag[is_diff]
+    flat_diff_pixels = int(np.sum(diff_mags < 10))
+    total_diff_pixels = len(diff_mags)
+    
+    # If the number of flat diffs is very small or it's a tiny percentage of the total diff (noise)
+    ratio = flat_diff_pixels / total_diff_pixels if total_diff_pixels > 0 else 0
+    hybrid_pass = flat_diff_pixels <= pm_allowed or ratio < 0.1
+    
+    # Generate Hybrid Heatmap (Yellow for edges/noise, Red for real color shifts)
+    hybrid_diff_np = diff_np.copy()
+    edge_mask = is_diff & (max_mag >= 10)
+    hybrid_diff_np[edge_mask] = [255, 255, 0, 255]
+    hybrid_b64 = encode_image(hybrid_diff_np)
     
     # 3. GMSM
     gmsm_score, gmsm_heatmap = run_gmsm(baseline_cv, current_cv, patch_size=patch_size)
@@ -119,7 +142,7 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
     pm_pass = pixelmatch_score <= pm_allowed
     gmsm_pass = gmsm_score <= gmsm_threshold
     ssim_pass = ssim_score >= ssim_threshold
-    combined_pass = pm_pass or gmsm_pass or ssim_pass
+    combined_pass = ssim_pass and gmsm_pass and hybrid_pass
     
     # 6. Base images encoded for the frontend
     baseline_b64 = encode_image(baseline_img)
@@ -143,13 +166,30 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
             "diff_image": f"data:image/png;base64,{ssim_b64}",
             "passed": ssim_pass
         },
+        "hybrid": {
+            "flat_diff_pixels": flat_diff_pixels,
+            "diff_image": f"data:image/png;base64,{hybrid_b64}",
+            "passed": hybrid_pass
+        },
         "verdicts": {
             "pixelmatch_only": pm_pass,
             "gmsm_only": gmsm_pass,
             "ssim_only": ssim_pass,
+            "hybrid_only": hybrid_pass,
             "combined": combined_pass
         }
     }
+
+def get_gradient_magnitude(img):
+    """
+    Helper function to calculate gradient magnitude using a Prewitt filter.
+    img: 2D numpy array.
+    """
+    hx = np.array([[1/3, 0, -1/3], [1/3, 0, -1/3], [1/3, 0, -1/3]], dtype=np.float32)
+    hy = hx.T
+    grad_x = cv2.filter2D(img, -1, hx)
+    grad_y = cv2.filter2D(img, -1, hy)
+    return np.sqrt(grad_x**2 + grad_y**2)
 
 def run_gmsm(img1, img2, patch_size=32):
     """
@@ -159,19 +199,9 @@ def run_gmsm(img1, img2, patch_size=32):
     img1 = img1.astype(np.float32)
     img2 = img2.astype(np.float32)
     
-    # Prewitt filter for gradient
-    hx = np.array([[1/3, 0, -1/3], [1/3, 0, -1/3], [1/3, 0, -1/3]], dtype=np.float32)
-    hy = hx.T
-    
-    # Compute gradients
-    grad1_x = cv2.filter2D(img1, -1, hx)
-    grad1_y = cv2.filter2D(img1, -1, hy)
-    grad2_x = cv2.filter2D(img2, -1, hx)
-    grad2_y = cv2.filter2D(img2, -1, hy)
-    
     # Gradient magnitude
-    mag1 = np.sqrt(grad1_x**2 + grad1_y**2)
-    mag2 = np.sqrt(grad2_x**2 + grad2_y**2)
+    mag1 = get_gradient_magnitude(img1)
+    mag2 = get_gradient_magnitude(img2)
     
     # GMS (Gradient Magnitude Similarity)
     c = 170.0 # Constant from the original paper to ensure stability

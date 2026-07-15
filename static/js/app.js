@@ -130,6 +130,12 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('res-pixelmatch').src = data.pixelmatch.diff_image;
             document.getElementById('pixelmatch-score').innerText = data.pixelmatch.score.toLocaleString();
             
+            // Hybrid
+            if (document.getElementById('res-hybrid')) {
+                document.getElementById('res-hybrid').src = data.hybrid.diff_image;
+                document.getElementById('hybrid-score').innerText = data.hybrid.flat_diff_pixels.toLocaleString();
+            }
+            
             // GMSM
             document.getElementById('res-gmsm').src = data.gmsm.diff_image;
             document.getElementById('gmsm-score').innerText = data.gmsm.score.toFixed(5);
@@ -146,6 +152,9 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             updateVerdict('verdict-pm', data.verdicts.pixelmatch_only);
+            if (document.getElementById('verdict-hybrid')) {
+                updateVerdict('verdict-hybrid', data.verdicts.hybrid_only);
+            }
             updateVerdict('verdict-gmsm', data.verdicts.gmsm_only);
             updateVerdict('verdict-ssim', data.verdicts.ssim_only);
             updateVerdict('verdict-combined', data.verdicts.combined);
@@ -288,6 +297,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pixelmatch-card').addEventListener('click', function(e) {
         openLightbox(this.querySelector('img'));
     });
+    
+    if (document.getElementById('hybrid-card')) {
+        document.getElementById('hybrid-card').addEventListener('click', function(e) {
+            openLightbox(this.querySelector('img'));
+        });
+    }
     
     document.getElementById('gmsm-card').addEventListener('click', function(e) {
         openLightbox(this.querySelector('img'));

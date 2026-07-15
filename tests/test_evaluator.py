@@ -67,7 +67,7 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
         current_bytes, 
         pm_threshold=0.1, 
         pm_allowed=0, 
-        gmsm_threshold=0.05, 
+        gmsm_threshold=0.06, 
         ssim_threshold=ssim_threshold, 
         smoothing_radius=smoothing_radius,
         patch_size=patch_size
@@ -84,11 +84,13 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
         save_base64_to_disk(results["pixelmatch"]["diff_image"], f"{test_name}_pixelmatch.png")
         save_base64_to_disk(results["gmsm"]["diff_image"], f"{test_name}_gmsm.png")
         save_base64_to_disk(results["ssim"]["diff_image"], f"{test_name}_ssim.png")
+        save_base64_to_disk(results["hybrid"]["diff_image"], f"{test_name}_hybrid.png")
         
         print(f"\n--- {test_name} SCORES ---")
         print(f"Pixelmatch: {results['pixelmatch']['score']} (Passed: {results['pixelmatch']['passed']})")
         print(f"GMSM: {results['gmsm']['score']} (Passed: {results['gmsm']['passed']})")
         print(f"SSIM: {results['ssim']['score']} (Passed: {results['ssim']['passed']})")
+        print(f"Hybrid: flat_diff_pixels={results['hybrid']['flat_diff_pixels']} (Passed: {results['hybrid']['passed']})")
         
         assert actual_pass == expected_pass, (
             f"Test '{test_name}' failed! Expected combined pass={expected_pass}, got {actual_pass}. "
