@@ -26,7 +26,7 @@ Follow these steps to reproduce the environment and launch the application local
 First, clone the repository to your local machine and navigate into the project folder:
 ```bash
 git clone <repository-url>
-cd gmsd_demo
+cd snapshot-compare-demo
 ```
 *(Replace `<repository-url>` with the actual URL of this repository).*
 
