@@ -64,6 +64,8 @@
                     <option value="all">All Outcomes</option>
                     <option value="passed">Passed</option>
                     <option value="failed">Failed</option>
+                    <option value="false_positive">False Positives (Missed Bugs)</option>
+                    <option value="false_negative">False Negatives (False Alarms)</option>
                 </select>
             </div>
         </section>
@@ -105,7 +107,12 @@
                 
                 cards.forEach(card => {
                     const matchName = card.dataset.name.includes(query);
-                    const matchOutcome = outcome === 'all' || card.dataset.outcome === outcome;
+                    let matchOutcome = false;
+                    if (outcome === 'all') matchOutcome = true;
+                    else if (outcome === 'passed' && card.dataset.outcome === 'passed') matchOutcome = true;
+                    else if (outcome === 'failed' && card.dataset.outcome === 'failed') matchOutcome = true;
+                    else if (outcome === card.dataset.type) matchOutcome = true;
+
                     if (matchName && matchOutcome) {
                         card.style.display = 'flex';
                     } else {
@@ -197,6 +204,24 @@
                         let expectedColor = expected === "PASS" ? "var(--success)" : "var(--danger)";
                         let actualColor = actual === "PASS" ? "var(--success)" : "var(--danger)";
 
+                        let testType = "";
+                        if (expected === "PASS" && actual === "FAIL") {
+                            testType = "false_negative"; // False alarm
+                        } else if (expected === "FAIL" && actual === "PASS") {
+                            testType = "false_positive"; // Missed bug
+                        } else if (expected === "PASS" && actual === "PASS") {
+                            testType = "true_negative";
+                        } else if (expected === "FAIL" && actual === "FAIL") {
+                            testType = "true_positive";
+                        }
+                        
+                        let typeBadgeHTML = '';
+                        if (testType === 'false_negative') {
+                            typeBadgeHTML = `<div style="background: rgba(255, 60, 60, 0.2); color: #ff8888; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: bold; font-size: 0.85rem; border: 1px solid rgba(255, 60, 60, 0.4);">FALSE ALARM</div>`;
+                        } else if (testType === 'false_positive') {
+                            typeBadgeHTML = `<div style="background: rgba(255, 60, 60, 0.2); color: #ff8888; padding: 0.2rem 0.6rem; border-radius: 4px; font-weight: bold; font-size: 0.85rem; border: 1px solid rgba(255, 60, 60, 0.4);">MISSED BUG</div>`;
+                        }
+
                         let detailsHTML = '';
                         let identifier = extractedName;
                         if (!rawName.includes('[')) {
@@ -252,6 +277,7 @@
                         card.className = 'test-card glass-panel';
                         card.dataset.name = cleanName.toLowerCase();
                         card.dataset.outcome = test.outcome.toLowerCase();
+                        card.dataset.type = testType;
                         card.innerHTML = `
                             <div class="test-card-header" style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
                                 <div style="display: flex; align-items: center; gap: 1rem;">
@@ -262,7 +288,8 @@
                             </div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                                 <div class="test-duration" style="margin-top: 0; margin-bottom: 0;">Execution Time: ${duration.toFixed(3)}s</div>
-                                <div style="display: flex; gap: 1.5rem; font-size: 0.95rem; background: rgba(255,255,255,0.05); padding: 0.4rem 1rem; border-radius: 8px;">
+                                <div style="display: flex; gap: 1.5rem; align-items: center; font-size: 0.95rem; background: rgba(255,255,255,0.05); padding: 0.4rem 1rem; border-radius: 8px;">
+                                    ${typeBadgeHTML}
                                     <div><span style="opacity: 0.7">Expected Verdict:</span> <strong style="color: ${expectedColor}; margin-left: 0.3rem;">${expected}</strong></div>
                                     <div><span style="opacity: 0.7">Actual Verdict:</span> <strong style="color: ${actualColor}; margin-left: 0.3rem;">${actual}</strong></div>
                                 </div>
