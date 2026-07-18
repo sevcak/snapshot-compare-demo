@@ -122,13 +122,13 @@ def test_subpixel_shift_with_smoothing(record_property):
     
     assert_verdict(base, current, expected_pass=True, test_name="subpixel_shift_with_smoothing", smoothing_radius=21)
 
-def test_subpixel_shift_without_smoothing(record_property):
-    """A 1-pixel shift should FAIL when smoothing is disabled (which proves why smoothing is needed)."""
-    record_property("expected", "FAIL")
+def test_shift_handled_by_alignment(record_property):
+    """A 1-pixel shift should PASS even without smoothing, because alignment fixes it."""
+    record_property("expected", "PASS")
     base = generate_base_image()
     current = np.roll(base, 1, axis=0)
     
-    assert_verdict(base, current, expected_pass=False, test_name="subpixel_shift_without_smoothing", smoothing_radius=0)
+    assert_verdict(base, current, expected_pass=True, test_name="shift_handled_by_alignment", smoothing_radius=0)
 
 def test_compression_noise(record_property):
     """Subtle global noise should PASS when smoothing is enabled."""

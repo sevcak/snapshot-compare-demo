@@ -75,6 +75,41 @@ def encode_image(img_obj):
     img_obj.save(buffer, format="PNG")
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
+def align_images(baseline_img, current_img, max_shift=5):
+    """
+    Aligns current_img to baseline_img using template matching.
+    Helps ignore 1-5 pixel shifts caused by OS rendering differences or capture bounds.
+    Returns aligned current_img as a PIL Image.
+    """
+    base_np = np.array(baseline_img)
+    curr_np = np.array(current_img)
+    
+    # Convert to grayscale for template matching
+    base_gray = cv2.cvtColor(base_np, cv2.COLOR_RGBA2GRAY)
+    curr_gray = cv2.cvtColor(curr_np, cv2.COLOR_RGBA2GRAY)
+    
+    h, w = base_gray.shape
+    if h <= max_shift * 2 or w <= max_shift * 2:
+        return current_img
+        
+    template = base_gray[max_shift:h-max_shift, max_shift:w-max_shift]
+    res = cv2.matchTemplate(curr_gray, template, cv2.TM_CCOEFF_NORMED)
+    _, max_val, _, max_loc = cv2.minMaxLoc(res)
+    
+    # If the images are completely different, don't align
+    if max_val < 0.5:
+        return current_img
+        
+    dx = max_loc[0] - max_shift
+    dy = max_loc[1] - max_shift
+    
+    if dx != 0 or dy != 0:
+        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+        aligned_np = cv2.warpAffine(curr_np, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
+        return Image.fromarray(aligned_np)
+        
+    return current_img
+
 def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11, patch_size: int = 32):
     """
     Main comparison function that runs Pixelmatch, GMSM, and SSIM.
@@ -86,6 +121,9 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
     # Ensure dimensions match for the PoC
     if baseline_img.size != current_img.size:
         current_img = current_img.resize(baseline_img.size)
+
+    # 0. Image Alignment (Template Matching)
+    current_img = align_images(baseline_img, current_img)
 
     # 1. Bounding Box Cropping
     baseline_img, current_img = crop_to_content(baseline_img, current_img)
@@ -187,8 +225,8 @@ def get_gradient_magnitude(img):
     """
     hx = np.array([[1/3, 0, -1/3], [1/3, 0, -1/3], [1/3, 0, -1/3]], dtype=np.float32)
     hy = hx.T
-    grad_x = cv2.filter2D(img, -1, hx)
-    grad_y = cv2.filter2D(img, -1, hy)
+    grad_x = cv2.filter2D(img, -1, hx, borderType=cv2.BORDER_REPLICATE)
+    grad_y = cv2.filter2D(img, -1, hy, borderType=cv2.BORDER_REPLICATE)
     return np.sqrt(grad_x**2 + grad_y**2)
 
 def run_gmsm(img1, img2, patch_size=32):
