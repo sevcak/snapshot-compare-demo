@@ -299,7 +299,7 @@
                                     <div class="test-name" style="max-width: none;">${cleanName}</div>
                                     <div class="test-badge ${badgeClass}">${test.outcome.toUpperCase()}</div>
                                 </div>
-                                <a href="/?test=${identifier}" id="btn-${identifier}" class="secondary-btn" style="padding: 0.4rem 1rem; font-size: 0.85rem; text-decoration: none; display: none;">Open in Evaluator</a>
+                                <a href="/?test=${identifier}&early_exit=${document.getElementById('dashEarlyExit').checked}" id="btn-${identifier}" class="secondary-btn" style="padding: 0.4rem 1rem; font-size: 0.85rem; text-decoration: none; display: none;">Open in Evaluator</a>
                             </div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                                 <div class="test-duration" style="margin-top: 0; margin-bottom: 0;">Execution Time: ${duration.toFixed(3)}s</div>

@@ -353,7 +353,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Auto-load test from dashboard if 'test' param is present
     const urlParams = new URLSearchParams(window.location.search);
     const testId = urlParams.get('test');
+    const isEarlyExit = urlParams.get('early_exit') === 'true';
+    
     if (testId && baselineInput && currentInput) {
+        if (document.getElementById('earlyExit')) {
+            document.getElementById('earlyExit').checked = isEarlyExit;
+        }
         (async () => {
             try {
                 const baseRes = await fetch(`/test-artifacts/${testId}_baseline.png`);
