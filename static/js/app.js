@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const card = document.getElementById(phaseId + '-card');
                 if (!card) return;
                 
-                if (data.skipped_phases && data.skipped_phases.includes(phaseId)) {
+                if (!dataObj) {
                     card.querySelector('img').src = '';
                     card.querySelector('img').alt = 'Phase Skipped (Early Exit)';
                     document.getElementById(scoreId).innerText = 'Skipped';
@@ -170,10 +170,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             updateVerdict('verdict-pm', data.verdicts.pixelmatch_only, false);
             if (document.getElementById('verdict-hybrid')) {
-                updateVerdict('verdict-hybrid', data.verdicts.hybrid_only, data.skipped_phases && data.skipped_phases.includes('hybrid'));
+                updateVerdict('verdict-hybrid', data.verdicts.hybrid_only, !data.hybrid);
             }
-            updateVerdict('verdict-gmsm', data.verdicts.gmsm_only, data.skipped_phases && data.skipped_phases.includes('gmsm'));
-            updateVerdict('verdict-ssim', data.verdicts.ssim_only, data.skipped_phases && data.skipped_phases.includes('ssim'));
+            updateVerdict('verdict-gmsm', data.verdicts.gmsm_only, !data.gmsm);
+            updateVerdict('verdict-ssim', data.verdicts.ssim_only, !data.ssim);
             updateVerdict('verdict-combined', data.verdicts.combined, false);
 
             // Show Dashboard

@@ -11,6 +11,7 @@ import glob
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import processing
+import dataclasses
 
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "output")
 
@@ -75,9 +76,15 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
         patch_size=patch_size,
         early_exit=early_exit
     )
+    results = dataclasses.asdict(results)
     
-    if record_property and "skipped_phases" in results:
-        record_property("skipped_phases", results["skipped_phases"])
+    if record_property:
+        skipped = []
+        if results.get("gmsm") is None: skipped.append("gmsm")
+        if results.get("ssim") is None: skipped.append("ssim")
+        if results.get("hybrid") is None: skipped.append("hybrid")
+        if skipped:
+            record_property("skipped_phases", skipped)
         
     actual_pass = results["verdicts"]["combined"]
     
