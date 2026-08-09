@@ -155,28 +155,30 @@
             <h2 class="section-title">Results Dashboard</h2>
  
             <!-- Verdicts -->
-            <div class="verdicts-panel glass-panel" style="margin-bottom: 2rem; padding: 1.5rem; text-align: center;">
-                <h3 style="margin-bottom: 1rem;">Final Verdicts</h3>
-                <div style="display: flex; justify-content: space-around; gap: 1rem; flex-wrap: wrap;">
-                    <div class="verdict-box">
-                        <h4>Pixelmatch Only</h4>
+            <div class="verdicts-panel glass-panel" style="margin-bottom: 2rem; padding: 2rem; text-align: center;">
+                <h3 style="margin-bottom: 0.5rem; font-size: 1.2rem; opacity: 0.8;">Final Verdict</h3>
+                <div id="verdict-combined" class="verdict-status" style="font-size: 2.5rem; padding: 0.5rem 3rem; margin-bottom: 2rem; display: inline-block;">-</div>
+                
+                <h4 style="margin-bottom: 1rem; opacity: 0.7;">Evaluation Pipeline</h4>
+                <div class="pipeline-container">
+                    <div class="pipeline-step">
+                        <div class="pipeline-label">Pixelmatch</div>
                         <div id="verdict-pm" class="verdict-status">-</div>
                     </div>
-                    <div class="verdict-box">
-                        <h4>Hybrid Metric</h4>
-                        <div id="verdict-hybrid" class="verdict-status">-</div>
-                    </div>
-                    <div class="verdict-box">
-                        <h4>GMSM Only</h4>
+                    <div class="pipeline-arrow">➔</div>
+                    <div class="pipeline-step">
+                        <div class="pipeline-label">GMSM</div>
                         <div id="verdict-gmsm" class="verdict-status">-</div>
                     </div>
-                    <div class="verdict-box">
-                        <h4>SSIM Only</h4>
+                    <div class="pipeline-arrow">➔</div>
+                    <div class="pipeline-step">
+                        <div class="pipeline-label">SSIM</div>
                         <div id="verdict-ssim" class="verdict-status">-</div>
                     </div>
-                    <div class="verdict-box">
-                        <h4>Combined (PM -> GMSM -> SSIM)</h4>
-                        <div id="verdict-combined" class="verdict-status">-</div>
+                    <div class="pipeline-arrow">➔</div>
+                    <div class="pipeline-step">
+                        <div class="pipeline-label">Hybrid</div>
+                        <div id="verdict-hybrid" class="verdict-status">-</div>
                     </div>
                 </div>
             </div>
