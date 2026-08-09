@@ -11,14 +11,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const mockInput = document.getElementById('mock-upload');
     const generateMockBtn = document.getElementById('generateMockBtn');
     const mockTypeSelect = document.getElementById('mockType');
+    
+    const infoSection = document.getElementById('pipeline-info');
+    const toggleInfoBtn = document.getElementById('toggleInfoBtn');
 
     // Toggle Mock Section
     toggleMockBtn.addEventListener('click', () => {
         mockSection.classList.toggle('hidden');
         if (!mockSection.classList.contains('hidden')) {
+            infoSection.classList.add('hidden'); // hide info if mock is opened
             mockSection.scrollIntoView({ behavior: 'smooth' });
         }
     });
+
+    // Toggle Info Section
+    if (toggleInfoBtn) {
+        toggleInfoBtn.addEventListener('click', () => {
+            infoSection.classList.toggle('hidden');
+            if (!infoSection.classList.contains('hidden')) {
+                mockSection.classList.add('hidden'); // hide mock if info is opened
+                infoSection.scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+    }
 
     // Handle Drag and Drop and Previews
     function setupFileInput(inputId, dropZoneId, previewId) {

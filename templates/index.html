@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
+
 <body>
     <nav class="top-nav glass-panel">
         <div class="nav-container">
@@ -30,15 +32,62 @@
         <header>
             <h1>Visual Regression Testing <span>PoC</span></h1>
             <p>Compare baseline and current images using Pixelmatch, GMSM, and SSIM algorithms.</p>
-            <button id="toggleMockBtn" class="secondary-btn" style="margin-top: 1rem;">Try the Mock Generator</button>
+            <div style="display: flex; gap: 1rem; justify-content: center; margin-top: 1rem;">
+                <button id="toggleInfoBtn" class="secondary-btn">How does it work?</button>
+                <button id="toggleMockBtn" class="secondary-btn">Try the Mock Generator</button>
+            </div>
         </header>
+
+        <section id="pipeline-info" class="glass-panel hidden"
+            style="margin: 2rem auto; padding: 2rem; max-width: 1000px; text-align: left;">
+            <h2 class="section-title" style="margin-bottom: 1rem; text-align: left; font-size: 1.5rem;">How the
+                Evaluator Works</h2>
+            <p style="opacity: 0.8; margin-bottom: 1.5rem; line-height: 1.6;">Visual regression tools often suffer from
+                flakiness due to imperceptible sub-pixel rendering differences, font anti-aliasing variations, and
+                browser compression artifacts. To combat this, our Evaluator runs images through a multi-tiered
+                pipeline, moving from strict pixel-matching to advanced structural and perceptual metrics.</p>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 1.1rem;">1. Pixelmatch</h3>
+                    <p style="font-size: 0.9rem; opacity: 0.8; line-height: 1.5;">A strict 1-to-1 pixel comparison tool.
+                        Very fast, but prone to failing over imperceptible browser rendering differences.</p>
+                </div>
+                <div>
+                    <h3 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 1.1rem;">2. GMSM</h3>
+                    <p style="font-size: 0.9rem; opacity: 0.8; line-height: 1.5;">Gradient Magnitude Similarity Mean. A
+                        structural check that calculates deviation between images. Ignores sub-pixel layout shifts.</p>
+                </div>
+                <div>
+                    <h3 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 1.1rem;">3. SSIM</h3>
+                    <p style="font-size: 0.9rem; opacity: 0.8; line-height: 1.5;">Structural Similarity Index Measure. A
+                        perceptual metric that models how humans perceive changes in luminance and contrast.</p>
+                </div>
+                <div>
+                    <h3 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 1.1rem;">4. Hybrid Metric
+                    </h3>
+                    <p style="font-size: 0.9rem; opacity: 0.8; line-height: 1.5;">A gradient-masked approach to
+                        Pixelmatch. It filters out differences along high-frequency edges to isolate substantive color
+                        shifts.</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+                <h3 style="font-size: 1rem; margin-bottom: 0.5rem;">Early Exit Strategy</h3>
+                <p style="font-size: 0.9rem; opacity: 0.8; line-height: 1.5;">A performance optimization toggle. If a
+                    definitive verdict is reached early in the pipeline (e.g. Pixelmatch finds the images identical),
+                    subsequent resource-intensive algorithms are skipped to save computation time.</p>
+            </div>
+        </section>
 
         <section id="mock-section" class="glass-panel hidden" style="margin-bottom: 2rem; padding: 2rem;">
             <h2 class="section-title" style="margin-bottom: 1rem;">Mock Difference Generator</h2>
-            <p style="text-align: center; margin-bottom: 2rem; opacity: 0.8;">Upload a single image and select a subtle manipulation to automatically test the comparison engine.</p>
-            
+            <p style="text-align: center; margin-bottom: 2rem; opacity: 0.8;">Upload a single image and select a subtle
+                manipulation to automatically test the comparison engine.</p>
+
             <form id="mockForm">
-                <div class="mock-controls" style="display: flex; gap: 1rem; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                <div class="mock-controls"
+                    style="display: flex; gap: 1rem; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
                     <label for="mockType">Manipulation Type:</label>
                     <select id="mockType" class="glass-input">
                         <option value="noise">Subtle Noise</option>
@@ -48,8 +97,9 @@
                         <option value="compression">JPEG Compression Artifacts</option>
                     </select>
                 </div>
-                
-                <div class="file-upload" id="drop-mock" style="height: 150px; max-width: 500px; margin: 0 auto 1.5rem auto;">
+
+                <div class="file-upload" id="drop-mock"
+                    style="height: 150px; max-width: 500px; margin: 0 auto 1.5rem auto;">
                     <input type="file" id="mock-upload" accept="image/*" required>
                     <div class="upload-content">
                         <span class="icon">🖼️</span>
@@ -57,8 +107,9 @@
                     </div>
                     <img class="preview" id="preview-mock" alt="Mock Preview">
                 </div>
-                
-                <button type="submit" class="primary-btn" id="generateMockBtn" disabled style="max-width: 300px; margin: 0 auto;">
+
+                <button type="submit" class="primary-btn" id="generateMockBtn" disabled
+                    style="max-width: 300px; margin: 0 auto;">
                     Generate & Compare
                     <div class="loader" id="mock-loader"></div>
                 </button>
@@ -88,58 +139,82 @@
                         <img class="preview" id="preview-current" alt="Current Preview">
                     </div>
                 </div>
-                
-                <div class="parameters-section" style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; position: relative; z-index: 100;">
+
+                <div class="parameters-section"
+                    style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; position: relative; z-index: 100;">
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                        <label for="pmThreshold" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                        <label for="pmThreshold"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             Pixelmatch Threshold (0-1)
-                            <span class="info-icon" data-tooltip="Matching threshold, ranges from 0 to 1. Smaller values make the comparison more sensitive to color differences.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="Matching threshold, ranges from 0 to 1. Smaller values make the comparison more sensitive to color differences.">i</span>
                         </label>
-                        <input type="number" id="pmThreshold" name="pmThreshold" class="glass-input" value="0.1" step="0.01" min="0" max="1" style="width: 180px;">
+                        <input type="number" id="pmThreshold" name="pmThreshold" class="glass-input" value="0.1"
+                            step="0.01" min="0" max="1" style="width: 180px;">
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                        <label for="pmAllowed" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                        <label for="pmAllowed"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             Allowed PM Mismatches
-                            <span class="info-icon" data-tooltip="The exact number of mismatched pixels allowed before Pixelmatch considers the test a failure.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="The exact number of mismatched pixels allowed before Pixelmatch considers the test a failure.">i</span>
                         </label>
-                        <input type="number" id="pmAllowed" name="pmAllowed" class="glass-input" value="0" min="0" style="width: 180px;">
+                        <input type="number" id="pmAllowed" name="pmAllowed" class="glass-input" value="0" min="0"
+                            style="width: 180px;">
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                        <label for="gmsmThreshold" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                        <label for="gmsmThreshold"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             GMSM Pass Threshold
-                            <span class="info-icon" data-tooltip="Maximum GMSM score to pass (evaluates structural deviation on the worst patch). 0 is identical, higher means more deviation.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="Maximum GMSM score to pass (evaluates structural deviation on the worst patch). 0 is identical, higher means more deviation.">i</span>
                         </label>
-                        <input type="number" id="gmsmThreshold" name="gmsmThreshold" class="glass-input" value="0.05" step="0.001" min="0" style="width: 180px;">
+                        <input type="number" id="gmsmThreshold" name="gmsmThreshold" class="glass-input" value="0.05"
+                            step="0.001" min="0" style="width: 180px;">
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                        <label for="ssimThreshold" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                        <label for="ssimThreshold"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             SSIM Pass Threshold
-                            <span class="info-icon" data-tooltip="Minimum SSIM score to pass (evaluates structural similarity on the worst patch). 1.0 is identical, 0.0 is completely different.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="Minimum SSIM score to pass (evaluates structural similarity on the worst patch). 1.0 is identical, 0.0 is completely different.">i</span>
                         </label>
-                        <input type="number" id="ssimThreshold" name="ssimThreshold" class="glass-input" value="0.95" step="0.01" min="0" max="1" style="width: 180px;">
+                        <input type="number" id="ssimThreshold" name="ssimThreshold" class="glass-input" value="0.95"
+                            step="0.01" min="0" max="1" style="width: 180px;">
                     </div>
                 </div>
 
-                <div style="margin-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                <div
+                    style="margin-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                        <label for="smoothingRadius" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                        <label for="smoothingRadius"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             Smoothing Radius (px)
-                            <span class="info-icon" data-tooltip="Gaussian blur radius applied before SSIM/GMSM comparison. High values (e.g. 11 or 21) eliminate false negatives from 1-pixel camera shifts or compression artifacts, but keep drawn objects detectable. 0 = disabled.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="Gaussian blur radius applied before SSIM/GMSM comparison. High values (e.g. 11 or 21) eliminate false negatives from 1-pixel camera shifts or compression artifacts, but keep drawn objects detectable. 0 = disabled.">i</span>
                         </label>
-                        <input type="number" id="smoothingRadius" name="smoothingRadius" class="glass-input" value="11" step="1" min="0" style="width: 180px;">
+                        <input type="number" id="smoothingRadius" name="smoothingRadius" class="glass-input" value="11"
+                            step="1" min="0" style="width: 180px;">
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                        <label for="patchSize" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
+                        <label for="patchSize"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.3rem;">
                             Worst Patch Size (px)
-                            <span class="info-icon" data-tooltip="Size of the local blocks to evaluate worst-case structural similarity. Smaller values (e.g. 16 or 32) make the evaluator highly sensitive to small localized changes (like cursor animations), while larger values (e.g. 64) average out local differences.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="Size of the local blocks to evaluate worst-case structural similarity. Smaller values (e.g. 16 or 32) make the evaluator highly sensitive to small localized changes (like cursor animations), while larger values (e.g. 64) average out local differences.">i</span>
                         </label>
-                        <input type="number" id="patchSize" name="patchSize" class="glass-input" value="32" step="1" min="4" style="width: 180px;">
+                        <input type="number" id="patchSize" name="patchSize" class="glass-input" value="32" step="1"
+                            min="4" style="width: 180px;">
                     </div>
-                    <div style="display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-top: 1.5rem;">
-                        <label for="earlyExit" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                            <input type="checkbox" id="earlyExit" name="earlyExit" style="width: 18px; height: 18px; cursor: pointer;">
+                    <div
+                        style="display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-top: 1.5rem;">
+                        <label for="earlyExit"
+                            style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" id="earlyExit" name="earlyExit"
+                                style="width: 18px; height: 18px; cursor: pointer;">
                             Early Exit
-                            <span class="info-icon" data-tooltip="Skip unnecessary phases if a definitive PASS/FAIL can be determined early.">i</span>
+                            <span class="info-icon"
+                                data-tooltip="Skip unnecessary phases if a definitive PASS/FAIL can be determined early.">i</span>
                         </label>
                     </div>
                 </div>
@@ -150,15 +225,16 @@
                 </button>
             </form>
         </section>
- 
+
         <section id="results-dashboard" class="results-dashboard hidden">
             <h2 class="section-title">Results Dashboard</h2>
- 
+
             <!-- Verdicts -->
             <div class="verdicts-panel glass-panel" style="margin-bottom: 2rem; padding: 2rem; text-align: center;">
                 <h3 style="margin-bottom: 0.5rem; font-size: 1.2rem; opacity: 0.8;">Final Verdict</h3>
-                <div id="verdict-combined" class="verdict-status" style="font-size: 2.5rem; padding: 0.5rem 3rem; margin-bottom: 2rem; display: inline-block;">-</div>
-                
+                <div id="verdict-combined" class="verdict-status"
+                    style="font-size: 2.5rem; padding: 0.5rem 3rem; margin-bottom: 2rem; display: inline-block;">-</div>
+
                 <h4 style="margin-bottom: 1rem; opacity: 0.7;">Evaluation Pipeline</h4>
                 <div class="pipeline-container">
                     <div class="pipeline-step">
@@ -182,13 +258,14 @@
                     </div>
                 </div>
             </div>
-            
+
             <div class="results-grid">
                 <!-- Image Slider for Original Images -->
                 <div class="result-card glass-panel" style="grid-column: 1 / -1;">
                     <h3>Baseline vs Current</h3>
                     <p class="description">Slide to compare the original baseline with the current image.</p>
-                    <div class="image-slider-wrapper" id="original-slider" style="cursor: pointer;" title="Click to view fullscreen">
+                    <div class="image-slider-wrapper" id="original-slider" style="cursor: pointer;"
+                        title="Click to view fullscreen">
                         <img id="res-baseline" src="" alt="Baseline Image" class="slider-image-base">
                         <div class="slider-image-overlay" id="slider-overlay">
                             <img id="res-current" src="" alt="Current Image">
@@ -199,9 +276,10 @@
                         </div>
                     </div>
                 </div>
- 
+
                 <!-- Pixelmatch -->
-                <div class="result-card glass-panel highlight-card clickable-card" id="pixelmatch-card" title="Click to view fullscreen">
+                <div class="result-card glass-panel highlight-card clickable-card" id="pixelmatch-card"
+                    title="Click to view fullscreen">
                     <div class="card-header">
                         <h3>Pixelmatch</h3>
                         <div class="score-badge">
@@ -213,44 +291,50 @@
                         <img id="res-pixelmatch" src="" alt="Pixelmatch Diff">
                     </div>
                 </div>
- 
+
                 <!-- Hybrid Metric -->
-                <div class="result-card glass-panel highlight-card clickable-card" id="hybrid-card" title="Click to view fullscreen">
+                <div class="result-card glass-panel highlight-card clickable-card" id="hybrid-card"
+                    title="Click to view fullscreen">
                     <div class="card-header">
                         <h3>Hybrid Metric</h3>
                         <div class="score-badge">
                             Flat Diffs: <span id="hybrid-score" class="score-value">0</span> px
                         </div>
                     </div>
-                    <p class="description">Gradient-masked Pixelmatch. Highlights color shifts in Red and edge noise (AA) in Yellow.</p>
+                    <p class="description">Gradient-masked Pixelmatch. Highlights color shifts in Red and edge noise
+                        (AA) in Yellow.</p>
                     <div class="image-wrapper">
                         <img id="res-hybrid" src="" alt="Hybrid Diff">
                     </div>
                 </div>
- 
+
                 <!-- GMSM -->
-                <div class="result-card glass-panel highlight-card clickable-card" id="gmsm-card" title="Click to view fullscreen">
+                <div class="result-card glass-panel highlight-card clickable-card" id="gmsm-card"
+                    title="Click to view fullscreen">
                     <div class="card-header">
                         <h3>GMSM</h3>
                         <div class="score-badge">
                             Score: <span id="gmsm-score" class="score-value">0.0000</span>
                         </div>
                     </div>
-                    <p class="description">Gradient Magnitude Similarity Deviation of the worst patch. Lower is better. Shows structural deviation.</p>
+                    <p class="description">Gradient Magnitude Similarity Deviation of the worst patch. Lower is better.
+                        Shows structural deviation.</p>
                     <div class="image-wrapper">
                         <img id="res-gmsm" src="" alt="GMSM Heatmap">
                     </div>
                 </div>
- 
+
                 <!-- SSIM -->
-                <div class="result-card glass-panel highlight-card clickable-card" id="ssim-card" title="Click to view fullscreen">
+                <div class="result-card glass-panel highlight-card clickable-card" id="ssim-card"
+                    title="Click to view fullscreen">
                     <div class="card-header">
                         <h3>SSIM</h3>
                         <div class="score-badge">
                             Score: <span id="ssim-score" class="score-value">0.0000</span>
                         </div>
                     </div>
-                    <p class="description">Structural Similarity Index of the worst patch. Higher is better (1.0 = identical).</p>
+                    <p class="description">Structural Similarity Index of the worst patch. Higher is better (1.0 =
+                        identical).</p>
                     <div class="image-wrapper">
                         <img id="res-ssim" src="" alt="SSIM Heatmap">
                     </div>
@@ -269,4 +353,5 @@
 
     <script src="/static/js/app.js"></script>
 </body>
+
 </html>
