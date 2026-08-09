@@ -30,10 +30,16 @@
         <header>
             <h1>Test <span>Dashboard</span></h1>
             <p>Run the automated test suite and review visual regression failures.</p>
-            <button id="runTestsBtn" class="primary-btn" style="margin-top: 1rem; max-width: 300px; margin-left: auto; margin-right: auto;">
-                Run Test Suite
-                <div class="loader" id="test-loader"></div>
-            </button>
+            <div style="display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem;">
+                <label for="dashEarlyExit" style="font-size: 0.9rem; color: rgba(255, 255, 255, 0.8); display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                    <input type="checkbox" id="dashEarlyExit" style="width: 18px; height: 18px; cursor: pointer;">
+                    Enable Early Exit
+                </label>
+                <button id="runTestsBtn" class="primary-btn" style="margin-top: 0; max-width: 300px;">
+                    Run Test Suite
+                    <div class="loader" id="test-loader"></div>
+                </button>
+            </div>
         </header>
 
         <section id="stats-section" class="glass-panel dashboard-stats hidden">
@@ -133,7 +139,8 @@
                 filterSection.classList.add('hidden');
 
                 try {
-                    const response = await fetch('/api/tests/run');
+                    const earlyExit = document.getElementById('dashEarlyExit').checked;
+                    const response = await fetch(`/api/tests/run?early_exit=${earlyExit}`);
                     const data = await response.json();
                     
                     if (data.error) {
@@ -191,9 +198,12 @@
                         const duration = (test.setup?.duration || 0) + (test.call?.duration || 0);
 
                         let expected = "UNKNOWN";
+                        let skippedPhases = [];
                         if (test.user_properties) {
                             const prop = test.user_properties.find(p => p.expected !== undefined);
                             if (prop) expected = prop.expected;
+                            const skipProp = test.user_properties.find(p => p.skipped_phases !== undefined);
+                            if (skipProp) skippedPhases = skipProp.skipped_phases;
                         }
                         
                         let actual = expected;
@@ -203,6 +213,11 @@
                         
                         let expectedColor = expected === "PASS" ? "var(--success)" : "var(--danger)";
                         let actualColor = actual === "PASS" ? "var(--success)" : "var(--danger)";
+                        
+                        let skippedHTML = '';
+                        if (skippedPhases && skippedPhases.length > 0) {
+                            skippedHTML = `<div style="margin-top: 0.5rem; font-size: 0.85rem; color: #aaaaaa;">Skipped phases: <strong>${skippedPhases.join(', ')}</strong></div>`;
+                        }
 
                         let testType = "";
                         if (expected === "PASS" && actual === "FAIL") {
@@ -294,6 +309,7 @@
                                     <div><span style="opacity: 0.7">Actual Verdict:</span> <strong style="color: ${actualColor}; margin-left: 0.3rem;">${actual}</strong></div>
                                 </div>
                             </div>
+                            ${skippedHTML}
                             <div style="display: flex; gap: 2rem; align-items: stretch; margin-top: 0.5rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1.5rem;">
                                 <div style="flex: 2;">
                                     ${baseCurrentHTML}

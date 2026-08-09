@@ -109,6 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
         formData.append('ssim_threshold', document.getElementById('ssimThreshold').value);
         formData.append('smoothing_radius', document.getElementById('smoothingRadius').value);
         formData.append('patch_size', document.getElementById('patchSize').value);
+        formData.append('early_exit', document.getElementById('earlyExit').checked);
 
         try {
             const response = await fetch('/api/compare', {
@@ -126,38 +127,54 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('res-baseline').src = data.baseline_image;
             document.getElementById('res-current').src = data.current_image;
             
+            // Function to handle skipped phases
+            const handlePhase = (phaseId, dataObj, scoreId, scoreProp, fixed) => {
+                const card = document.getElementById(phaseId + '-card');
+                if (!card) return;
+                
+                if (data.skipped_phases && data.skipped_phases.includes(phaseId)) {
+                    card.querySelector('img').src = '';
+                    card.querySelector('img').alt = 'Phase Skipped (Early Exit)';
+                    document.getElementById(scoreId).innerText = 'Skipped';
+                    card.classList.add('skipped-card');
+                } else {
+                    card.querySelector('img').src = dataObj.diff_image;
+                    card.querySelector('img').alt = phaseId + ' Diff';
+                    let val = dataObj[scoreProp];
+                    if (fixed !== undefined) val = val.toFixed(fixed);
+                    else val = val.toLocaleString();
+                    document.getElementById(scoreId).innerText = val;
+                    card.classList.remove('skipped-card');
+                }
+            };
+            
             // Pixelmatch
             document.getElementById('res-pixelmatch').src = data.pixelmatch.diff_image;
             document.getElementById('pixelmatch-score').innerText = data.pixelmatch.score.toLocaleString();
             
-            // Hybrid
-            if (document.getElementById('res-hybrid')) {
-                document.getElementById('res-hybrid').src = data.hybrid.diff_image;
-                document.getElementById('hybrid-score').innerText = data.hybrid.flat_diff_pixels.toLocaleString();
-            }
-            
-            // GMSM
-            document.getElementById('res-gmsm').src = data.gmsm.diff_image;
-            document.getElementById('gmsm-score').innerText = data.gmsm.score.toFixed(5);
-            
-            // SSIM
-            document.getElementById('res-ssim').src = data.ssim.diff_image;
-            document.getElementById('ssim-score').innerText = data.ssim.score.toFixed(5);
+            handlePhase('hybrid', data.hybrid, 'hybrid-score', 'flat_diff_pixels', undefined);
+            handlePhase('gmsm', data.gmsm, 'gmsm-score', 'score', 5);
+            handlePhase('ssim', data.ssim, 'ssim-score', 'score', 5);
             
             // Verdicts Update function
-            const updateVerdict = (id, passed) => {
+            const updateVerdict = (id, passed, skipped) => {
                 const el = document.getElementById(id);
-                el.innerText = passed ? 'PASS' : 'FAIL';
-                el.className = 'verdict-status ' + (passed ? 'verdict-pass' : 'verdict-fail');
+                if (skipped) {
+                    el.innerText = 'SKIPPED';
+                    el.className = 'verdict-status verdict-skipped';
+                } else {
+                    el.innerText = passed ? 'PASS' : 'FAIL';
+                    el.className = 'verdict-status ' + (passed ? 'verdict-pass' : 'verdict-fail');
+                }
             };
 
-            updateVerdict('verdict-pm', data.verdicts.pixelmatch_only);
+            updateVerdict('verdict-pm', data.verdicts.pixelmatch_only, false);
             if (document.getElementById('verdict-hybrid')) {
-                updateVerdict('verdict-hybrid', data.verdicts.hybrid_only);
+                updateVerdict('verdict-hybrid', data.verdicts.hybrid_only, data.skipped_phases && data.skipped_phases.includes('hybrid'));
             }
-            updateVerdict('verdict-gmsm', data.verdicts.gmsm_only);
-            updateVerdict('verdict-ssim', data.verdicts.ssim_only);
-            updateVerdict('verdict-combined', data.verdicts.combined);
+            updateVerdict('verdict-gmsm', data.verdicts.gmsm_only, data.skipped_phases && data.skipped_phases.includes('gmsm'));
+            updateVerdict('verdict-ssim', data.verdicts.ssim_only, data.skipped_phases && data.skipped_phases.includes('ssim'));
+            updateVerdict('verdict-combined', data.verdicts.combined, false);
 
             // Show Dashboard
             resultsDashboard.classList.remove('hidden');

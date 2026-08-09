@@ -53,13 +53,15 @@ def save_base64_to_disk(b64_str, filename):
     with open(os.path.join(OUTPUT_DIR, filename), "wb") as f:
         f.write(img_data)
 
-def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str, smoothing_radius=11, ssim_threshold=0.92, patch_size=32):
+def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str, smoothing_radius=11, ssim_threshold=0.92, patch_size=32, record_property=None):
     """
     Runs compare_images. If the overall combined verdict does not match expected_pass,
     saves the resulting diff images to disk and raises an AssertionError.
     """
     baseline_bytes = image_to_bytes(baseline_np)
     current_bytes = image_to_bytes(current_np)
+    
+    early_exit = os.environ.get("VRT_EARLY_EXIT", "0") == "1"
     
     # Run the comparison
     results = processing.compare_images(
@@ -70,9 +72,13 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
         gmsm_threshold=0.06, 
         ssim_threshold=ssim_threshold, 
         smoothing_radius=smoothing_radius,
-        patch_size=patch_size
+        patch_size=patch_size,
+        early_exit=early_exit
     )
     
+    if record_property and "skipped_phases" in results:
+        record_property("skipped_phases", results["skipped_phases"])
+        
     actual_pass = results["verdicts"]["combined"]
     
     # Always save baseline and current images to display on the dashboard
@@ -81,16 +87,24 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
     
     if actual_pass != expected_pass:
         # Save artifacts for the AI to debug
-        save_base64_to_disk(results["pixelmatch"]["diff_image"], f"{test_name}_pixelmatch.png")
-        save_base64_to_disk(results["gmsm"]["diff_image"], f"{test_name}_gmsm.png")
-        save_base64_to_disk(results["ssim"]["diff_image"], f"{test_name}_ssim.png")
-        save_base64_to_disk(results["hybrid"]["diff_image"], f"{test_name}_hybrid.png")
+        if results.get("pixelmatch"):
+            save_base64_to_disk(results["pixelmatch"]["diff_image"], f"{test_name}_pixelmatch.png")
+        if results.get("gmsm"):
+            save_base64_to_disk(results["gmsm"]["diff_image"], f"{test_name}_gmsm.png")
+        if results.get("ssim"):
+            save_base64_to_disk(results["ssim"]["diff_image"], f"{test_name}_ssim.png")
+        if results.get("hybrid"):
+            save_base64_to_disk(results["hybrid"]["diff_image"], f"{test_name}_hybrid.png")
         
         print(f"\n--- {test_name} SCORES ---")
-        print(f"Pixelmatch: {results['pixelmatch']['score']} (Passed: {results['pixelmatch']['passed']})")
-        print(f"GMSM: {results['gmsm']['score']} (Passed: {results['gmsm']['passed']})")
-        print(f"SSIM: {results['ssim']['score']} (Passed: {results['ssim']['passed']})")
-        print(f"Hybrid: flat_diff_pixels={results['hybrid']['flat_diff_pixels']} (Passed: {results['hybrid']['passed']})")
+        if results.get("pixelmatch"):
+            print(f"Pixelmatch: {results['pixelmatch']['score']} (Passed: {results['pixelmatch']['passed']})")
+        if results.get("gmsm"):
+            print(f"GMSM: {results['gmsm']['score']} (Passed: {results['gmsm']['passed']})")
+        if results.get("ssim"):
+            print(f"SSIM: {results['ssim']['score']} (Passed: {results['ssim']['passed']})")
+        if results.get("hybrid"):
+            print(f"Hybrid: flat_diff_pixels={results['hybrid']['flat_diff_pixels']} (Passed: {results['hybrid']['passed']})")
         
         assert actual_pass == expected_pass, (
             f"Test '{test_name}' failed! Expected combined pass={expected_pass}, got {actual_pass}. "
@@ -102,7 +116,7 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
 def test_identical_images(record_property):
     record_property("expected", "PASS")
     base = generate_base_image()
-    assert_verdict(base, base, expected_pass=True, test_name="identical_images")
+    assert_verdict(base, base, expected_pass=True, test_name="identical_images", record_property=record_property)
 
 def test_localized_change(record_property):
     """A localized drawing must fail the test."""
@@ -112,7 +126,7 @@ def test_localized_change(record_property):
     # Draw a blue circle
     cv2.circle(current, (300, 300), 20, (255, 0, 0), -1)
     
-    assert_verdict(base, current, expected_pass=False, test_name="localized_change")
+    assert_verdict(base, current, expected_pass=False, test_name="localized_change", record_property=record_property)
 
 def test_subpixel_shift_with_smoothing(record_property):
     """A 1-pixel shift should PASS when smoothing is enabled."""
@@ -120,7 +134,7 @@ def test_subpixel_shift_with_smoothing(record_property):
     base = generate_base_image()
     current = np.roll(base, 1, axis=0) # Shift down by 1 pixel
     
-    assert_verdict(base, current, expected_pass=True, test_name="subpixel_shift_with_smoothing", smoothing_radius=21)
+    assert_verdict(base, current, expected_pass=True, test_name="subpixel_shift_with_smoothing", smoothing_radius=21, record_property=record_property)
 
 def test_shift_handled_by_alignment(record_property):
     """A 1-pixel shift should PASS even without smoothing, because alignment fixes it."""
@@ -128,7 +142,7 @@ def test_shift_handled_by_alignment(record_property):
     base = generate_base_image()
     current = np.roll(base, 1, axis=0)
     
-    assert_verdict(base, current, expected_pass=True, test_name="shift_handled_by_alignment", smoothing_radius=0)
+    assert_verdict(base, current, expected_pass=True, test_name="shift_handled_by_alignment", smoothing_radius=0, record_property=record_property)
 
 def test_compression_noise(record_property):
     """Subtle global noise should PASS when smoothing is enabled."""
@@ -139,7 +153,7 @@ def test_compression_noise(record_property):
     noise = np.random.normal(0, 5, base.shape)
     current = np.clip(base + noise, 0, 255).astype(np.uint8)
     
-    assert_verdict(base, current, expected_pass=True, test_name="compression_noise", smoothing_radius=11)
+    assert_verdict(base, current, expected_pass=True, test_name="compression_noise", smoothing_radius=11, record_property=record_property)
 
 
 # --- User Provided Test Cases ---
@@ -177,4 +191,4 @@ def test_user_provided_images(base_path, current_path, expected_pass, test_name,
     assert base_np is not None, f"Could not read {base_path}"
     assert current_np is not None, f"Could not read {current_path}"
     
-    assert_verdict(base_np, current_np, expected_pass=expected_pass, test_name=test_name, smoothing_radius=11)
+    assert_verdict(base_np, current_np, expected_pass=expected_pass, test_name=test_name, smoothing_radius=11, record_property=record_property)

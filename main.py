@@ -34,7 +34,8 @@ async def compare_endpoint(
     gmsm_threshold: float = Form(0.05),
     ssim_threshold: float = Form(0.95),
     smoothing_radius: int = Form(11),
-    patch_size: int = Form(32)
+    patch_size: int = Form(32),
+    early_exit: bool = Form(False)
 ):
     baseline_bytes = await baseline.read()
     current_bytes = await current.read()
@@ -48,7 +49,8 @@ async def compare_endpoint(
         gmsm_threshold=gmsm_threshold,
         ssim_threshold=ssim_threshold,
         smoothing_radius=smoothing_radius,
-        patch_size=patch_size
+        patch_size=patch_size,
+        early_exit=early_exit
     )
     
     return results
@@ -64,7 +66,7 @@ async def generate_mock_endpoint(image: UploadFile = File(...), mock_type: str =
     return Response(content=mocked_bytes, media_type="image/png")
 
 @app.get("/api/tests/run")
-async def run_tests():
+async def run_tests(early_exit: bool = False):
     report_path = "tests/output/report.json"
     
     # Run pytest using the venv executable
@@ -72,7 +74,10 @@ async def run_tests():
     if not os.path.exists(pytest_exe):
         pytest_exe = "pytest" # fallback
         
-    subprocess.run([pytest_exe, "tests/test_evaluator.py", "--json-report", f"--json-report-file={report_path}"])
+    env = os.environ.copy()
+    env["VRT_EARLY_EXIT"] = "1" if early_exit else "0"
+        
+    subprocess.run([pytest_exe, "tests/test_evaluator.py", "--json-report", f"--json-report-file={report_path}"], env=env)
     
     if os.path.exists(report_path):
         with open(report_path, "r", encoding="utf-8") as f:

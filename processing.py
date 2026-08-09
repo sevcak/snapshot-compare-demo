@@ -110,7 +110,7 @@ def align_images(baseline_img, current_img, max_shift=5):
         
     return current_img
 
-def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11, patch_size: int = 32):
+def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11, patch_size: int = 32, early_exit: bool = False):
     """
     Main comparison function that runs Pixelmatch, GMSM, and SSIM.
     Returns a dictionary with scores, verdicts, and base64 encoded result images.
@@ -133,54 +133,75 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
     # includeAA ignores anti-aliasing pixels
     pixelmatch_score = pixelmatch(baseline_img, current_img, diff_img, threshold=pm_threshold, includeAA=True)
     pixelmatch_b64 = encode_image(diff_img)
-    
-    # Pre-process for GMSM & SSIM (grayscale)
-    baseline_cv = cv2.cvtColor(np.array(baseline_img), cv2.COLOR_RGBA2GRAY)
-    current_cv = cv2.cvtColor(np.array(current_img), cv2.COLOR_RGBA2GRAY)
-    
-    # Hybrid Metric (Gradient-Masked Pixelmatch) MUST use unblurred gradients
-    mag_base = get_gradient_magnitude(baseline_cv.astype(np.float32))
-    mag_curr = get_gradient_magnitude(current_cv.astype(np.float32))
-    max_mag = np.maximum(mag_base, mag_curr)
-    
-    # Apply Gaussian Blur if smoothing_radius > 0 (for SSIM and GMSM)
-    if smoothing_radius > 0:
-        # Ensure radius is odd
-        r = smoothing_radius if smoothing_radius % 2 != 0 else smoothing_radius + 1
-        baseline_cv = cv2.GaussianBlur(baseline_cv, (r, r), 0)
-        current_cv = cv2.GaussianBlur(current_cv, (r, r), 0)
-        
-    diff_np = np.array(diff_img)
-    # Default pixelmatch diff color is (255, 0, 0, 255)
-    is_diff = (diff_np[:, :, 0] == 255) & (diff_np[:, :, 1] == 0) & (diff_np[:, :, 2] == 0) & (diff_np[:, :, 3] == 255)
-    
-    diff_mags = max_mag[is_diff]
-    flat_diff_pixels = int(np.sum(diff_mags < 10))
-    total_diff_pixels = len(diff_mags)
-    
-    # If the number of flat diffs is very small or it's a tiny percentage of the total diff (noise)
-    ratio = flat_diff_pixels / total_diff_pixels if total_diff_pixels > 0 else 0
-    hybrid_pass = flat_diff_pixels <= pm_allowed or ratio < 0.1
-    
-    # Generate Hybrid Heatmap (Yellow for edges/noise, Red for real color shifts)
-    hybrid_diff_np = diff_np.copy()
-    edge_mask = is_diff & (max_mag >= 10)
-    hybrid_diff_np[edge_mask] = [255, 255, 0, 255]
-    hybrid_b64 = encode_image(hybrid_diff_np)
-    
-    # 3. GMSM
-    gmsm_score, gmsm_heatmap = run_gmsm(baseline_cv, current_cv, patch_size=patch_size)
-    gmsm_b64 = encode_image(gmsm_heatmap)
-    
-    # 4. SSIM
-    ssim_score, ssim_heatmap = run_ssim(baseline_cv, current_cv, patch_size=patch_size)
-    ssim_b64 = encode_image(ssim_heatmap)
-    
-    # 5. Verdicts
     pm_pass = pixelmatch_score <= pm_allowed
-    gmsm_pass = gmsm_score <= gmsm_threshold
-    ssim_pass = ssim_score >= ssim_threshold
-    combined_pass = ssim_pass and gmsm_pass and hybrid_pass
+    
+    skipped_phases = []
+    
+    gmsm_score, gmsm_b64, gmsm_pass = None, None, None
+    ssim_score, ssim_b64, ssim_pass = None, None, None
+    flat_diff_pixels, hybrid_b64, hybrid_pass = None, None, None
+    
+    combined_pass = None
+
+    if early_exit and pm_pass:
+        skipped_phases = ["gmsm", "ssim", "hybrid"]
+        combined_pass = True
+    else:
+        # Pre-process for GMSM & SSIM (grayscale)
+        baseline_cv = cv2.cvtColor(np.array(baseline_img), cv2.COLOR_RGBA2GRAY)
+        current_cv = cv2.cvtColor(np.array(current_img), cv2.COLOR_RGBA2GRAY)
+        
+        # Apply Gaussian Blur if smoothing_radius > 0 (for SSIM and GMSM)
+        baseline_blur = baseline_cv
+        current_blur = current_cv
+        if smoothing_radius > 0:
+            # Ensure radius is odd
+            r = smoothing_radius if smoothing_radius % 2 != 0 else smoothing_radius + 1
+            baseline_blur = cv2.GaussianBlur(baseline_cv, (r, r), 0)
+            current_blur = cv2.GaussianBlur(current_cv, (r, r), 0)
+            
+        # 3. GMSM
+        gmsm_score, gmsm_heatmap = run_gmsm(baseline_blur, current_blur, patch_size=patch_size)
+        gmsm_b64 = encode_image(gmsm_heatmap)
+        gmsm_pass = gmsm_score <= gmsm_threshold
+        
+        if early_exit and not gmsm_pass:
+            skipped_phases = ["ssim", "hybrid"]
+            combined_pass = False
+        else:
+            # 4. SSIM
+            ssim_score, ssim_heatmap = run_ssim(baseline_blur, current_blur, patch_size=patch_size)
+            ssim_b64 = encode_image(ssim_heatmap)
+            ssim_pass = ssim_score >= ssim_threshold
+            
+            if early_exit and not ssim_pass:
+                skipped_phases = ["hybrid"]
+                combined_pass = False
+            else:
+                # Hybrid Metric (Gradient-Masked Pixelmatch) MUST use unblurred gradients
+                mag_base = get_gradient_magnitude(baseline_cv.astype(np.float32))
+                mag_curr = get_gradient_magnitude(current_cv.astype(np.float32))
+                max_mag = np.maximum(mag_base, mag_curr)
+                
+                diff_np = np.array(diff_img)
+                # Default pixelmatch diff color is (255, 0, 0, 255)
+                is_diff = (diff_np[:, :, 0] == 255) & (diff_np[:, :, 1] == 0) & (diff_np[:, :, 2] == 0) & (diff_np[:, :, 3] == 255)
+                
+                diff_mags = max_mag[is_diff]
+                flat_diff_pixels = int(np.sum(diff_mags < 10))
+                total_diff_pixels = len(diff_mags)
+                
+                # If the number of flat diffs is very small or it's a tiny percentage of the total diff (noise)
+                ratio = flat_diff_pixels / total_diff_pixels if total_diff_pixels > 0 else 0
+                hybrid_pass = flat_diff_pixels <= pm_allowed or ratio < 0.1
+                
+                # Generate Hybrid Heatmap (Yellow for edges/noise, Red for real color shifts)
+                hybrid_diff_np = diff_np.copy()
+                edge_mask = is_diff & (max_mag >= 10)
+                hybrid_diff_np[edge_mask] = [255, 255, 0, 255]
+                hybrid_b64 = encode_image(hybrid_diff_np)
+                
+                combined_pass = pm_pass and gmsm_pass and ssim_pass and hybrid_pass
     
     # 6. Base images encoded for the frontend
     baseline_b64 = encode_image(baseline_img)
@@ -189,6 +210,7 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
     return {
         "baseline_image": f"data:image/png;base64,{baseline_b64}",
         "current_image": f"data:image/png;base64,{current_b64}",
+        "skipped_phases": skipped_phases,
         "pixelmatch": {
             "score": pixelmatch_score,
             "diff_image": f"data:image/png;base64,{pixelmatch_b64}",
@@ -196,19 +218,19 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
         },
         "gmsm": {
             "score": gmsm_score,
-            "diff_image": f"data:image/png;base64,{gmsm_b64}",
+            "diff_image": f"data:image/png;base64,{gmsm_b64}" if gmsm_b64 else None,
             "passed": gmsm_pass
-        },
+        } if "gmsm" not in skipped_phases else None,
         "ssim": {
             "score": ssim_score,
-            "diff_image": f"data:image/png;base64,{ssim_b64}",
+            "diff_image": f"data:image/png;base64,{ssim_b64}" if ssim_b64 else None,
             "passed": ssim_pass
-        },
+        } if "ssim" not in skipped_phases else None,
         "hybrid": {
             "flat_diff_pixels": flat_diff_pixels,
-            "diff_image": f"data:image/png;base64,{hybrid_b64}",
+            "diff_image": f"data:image/png;base64,{hybrid_b64}" if hybrid_b64 else None,
             "passed": hybrid_pass
-        },
+        } if "hybrid" not in skipped_phases else None,
         "verdicts": {
             "pixelmatch_only": pm_pass,
             "gmsm_only": gmsm_pass,
