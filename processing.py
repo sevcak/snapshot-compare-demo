@@ -10,6 +10,17 @@ from typing import Optional, List
 
 @dataclass
 class MetricResult:
+    """Result of a single comparison metric (Pixelmatch, GMSM, SSIM, or Hybrid).
+
+    Attributes:
+        score: Metric-specific score. Differing pixel count for Pixelmatch,
+            worst-patch deviation for GMSM, worst-patch similarity for SSIM.
+            Unused (None) for the Hybrid metric.
+        diff_image: Base64-encoded PNG data URI of the visual diff/heatmap for this metric.
+        passed: Whether this metric's score satisfied its configured threshold.
+        flat_diff_pixels: Number of Pixelmatch-flagged pixels classified as flat
+            color shifts rather than edges. Only populated for the Hybrid metric.
+    """
     score: Optional[float] = None
     diff_image: Optional[str] = None
     passed: Optional[bool] = None
@@ -17,6 +28,16 @@ class MetricResult:
 
 @dataclass
 class Verdicts:
+    """Pass/fail verdicts for each pipeline stage plus the final combined verdict.
+
+    Attributes:
+        pixelmatch_only: Result of the Pixelmatch threshold check alone.
+        gmsm_only: Result of the GMSM threshold check, or None if the stage was skipped.
+        ssim_only: Result of the SSIM threshold check, or None if the stage was skipped.
+        hybrid_only: Result of the Hybrid metric check, or None if the stage was skipped.
+        combined: Final pass/fail verdict for the comparison, combining all
+            stages that were actually executed.
+    """
     pixelmatch_only: bool = False
     gmsm_only: Optional[bool] = None
     ssim_only: Optional[bool] = None
@@ -25,6 +46,17 @@ class Verdicts:
 
 @dataclass
 class ComparisonResult:
+    """Full output of compare_images.
+
+    Attributes:
+        baseline_image: Base64-encoded PNG data URI of the baseline image, after alignment and cropping.
+        current_image: Base64-encoded PNG data URI of the current image, after alignment and cropping.
+        pixelmatch: Pixelmatch stage result. Always populated.
+        gmsm: GMSM stage result, or None if skipped via early_exit.
+        ssim: SSIM stage result, or None if skipped via early_exit.
+        hybrid: Hybrid stage result, or None if skipped via early_exit.
+        verdicts: Pass/fail verdicts for each executed stage and the final combined verdict.
+    """
     baseline_image: str
     current_image: str
     pixelmatch: MetricResult
@@ -35,9 +67,21 @@ class ComparisonResult:
 
 
 def crop_to_content(img1, img2):
-    """
-    Finds the union bounding box of non-empty content in both images and crops them.
-    Empty content is defined as purely white (255, 255, 255) or purely transparent (alpha=0).
+    """Crops both images to the union bounding box of their non-empty content.
+
+    Empty content is defined as purely white (255, 255, 255) pixels, or fully
+    transparent pixels (alpha=0) when an alpha channel is present. Cropping
+    both images to the same box keeps unrelated whitespace/padding from
+    affecting downstream comparisons.
+
+    Args:
+        img1: First PIL Image (e.g. the baseline image).
+        img2: Second PIL Image (e.g. the current image), same size as img1.
+
+    Returns:
+        A tuple (img1_cropped, img2_cropped) both cropped to the same bounding
+        box. If no content is found in either image, the original images are
+        returned unchanged.
     """
     arr1 = np.array(img1)
     arr2 = np.array(img2)
@@ -66,10 +110,23 @@ def crop_to_content(img1, img2):
     return img1.crop(box), img2.crop(box)
 
 def get_worst_patch_score(metric_map, patch_size=64, find_min=True):
-    """
-    Splits the metric map into patch_size x patch_size blocks,
-    computes the mean of each block, and returns the minimum (or maximum) block mean.
-    Uses padding if dimensions are not perfectly divisible.
+    """Reduces a per-pixel metric map to a single "worst patch" score.
+
+    Splits metric_map into patch_size x patch_size blocks, averages each
+    block, and returns the single best/worst block mean. This surfaces
+    localized regressions that a simple global mean would average away.
+
+    Args:
+        metric_map: 2D numpy array of per-pixel metric values (e.g. an SSIM or GMS map).
+        patch_size: Side length, in pixels, of the square blocks used to aggregate metric_map.
+        find_min: If True, returns the minimum block mean (for metrics where
+            lower is worse, e.g. SSIM). If False, returns the maximum block
+            mean (for metrics where higher is worse, e.g. GMSM deviation).
+            Blocks added via padding are filled with the "best possible" value
+            (1.0 if find_min else 0.0) so padding never wins as the worst block.
+
+    Returns:
+        The worst block mean as a float.
     """
     h, w = metric_map.shape
     
@@ -96,7 +153,15 @@ def get_worst_patch_score(metric_map, patch_size=64, find_min=True):
         return float(np.max(block_means))
 
 def encode_image(img_obj):
-    """Encodes a PIL Image or numpy array to a base64 string."""
+    """Encodes an image as a base64 PNG string.
+
+    Args:
+        img_obj: A PIL Image, or a numpy array (converted to a PIL Image first).
+
+    Returns:
+        The PNG-encoded image data as a base64 string (without the
+        "data:image/png;base64," prefix).
+    """
     buffer = io.BytesIO()
     if isinstance(img_obj, np.ndarray):
         img_obj = Image.fromarray(img_obj)
@@ -104,10 +169,25 @@ def encode_image(img_obj):
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 def align_images(baseline_img, current_img, max_shift=5):
-    """
-    Aligns current_img to baseline_img using template matching.
-    Helps ignore 1-5 pixel shifts caused by OS rendering differences or capture bounds.
-    Returns aligned current_img as a PIL Image.
+    """Aligns current_img to baseline_img to compensate for small pixel shifts.
+
+    Uses OpenCV template matching: a max_shift-pixel border is cropped from
+    baseline_img to build a template, which is then matched against
+    current_img to find the best-aligning (dx, dy) offset. This helps ignore
+    1-5 pixel shifts caused by OS rendering differences or inconsistent
+    capture bounds.
+
+    Args:
+        baseline_img: Reference PIL Image to align against.
+        current_img: PIL Image to be shifted/aligned to match baseline_img.
+        max_shift: Maximum expected shift, in pixels, in any direction. Also
+            the size of the border cropped from baseline_img before template matching.
+
+    Returns:
+        A PIL Image: current_img shifted by the detected offset, or the
+        original current_img unchanged if no shift is detected, the images
+        are too small (<= max_shift * 2 in either dimension), or the best
+        match confidence is below 0.5 (images too different to align reliably).
     """
     base_np = np.array(baseline_img)
     curr_np = np.array(current_img)
@@ -139,9 +219,39 @@ def align_images(baseline_img, current_img, max_shift=5):
     return current_img
 
 def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11, patch_size: int = 32, early_exit: bool = False):
-    """
-    Main comparison function that runs Pixelmatch, GMSM, and SSIM.
-    Returns a dictionary with scores, verdicts, and base64 encoded result images.
+    """Runs the full visual regression comparison pipeline on two images.
+
+    Compares baseline_bytes and current_bytes through up to four stages -
+    Pixelmatch, GMSM, SSIM, and a gradient-masked Hybrid metric - after
+    aligning and cropping both images to their shared content. Each stage
+    after Pixelmatch only runs if the previous stage didn't already produce a
+    definitive result under early_exit, allowing cheap early termination.
+
+    Args:
+        baseline_bytes: Raw bytes of the baseline/expected image (any Pillow-readable format).
+        current_bytes: Raw bytes of the current/actual image (any Pillow-readable format).
+        pm_threshold: Pixelmatch per-pixel color matching threshold (0-1).
+            Lower values are more sensitive to color differences.
+        pm_allowed: Maximum number of differing pixels (per Pixelmatch) that
+            are still considered a pass.
+        gmsm_threshold: Maximum allowed GMSM worst-patch deviation (0-1, lower
+            is stricter) for the GMSM stage to pass.
+        ssim_threshold: Minimum required SSIM worst-patch score (0-1, higher
+            is stricter) for the SSIM stage to pass.
+        smoothing_radius: Gaussian blur radius, in pixels, applied before
+            GMSM/SSIM to reduce sensitivity to sub-pixel rendering noise.
+            Rounded up to the next odd number; set to 0 to disable blurring.
+        patch_size: Side length, in pixels, of the blocks used to compute the
+            worst-patch GMSM/SSIM scores (see get_worst_patch_score).
+        early_exit: If True, skips subsequent stages as soon as a stage's
+            result already determines the final verdict (Pixelmatch pass,
+            GMSM fail, or SSIM fail), leaving the corresponding
+            ComparisonResult fields as None.
+
+    Returns:
+        A ComparisonResult containing the aligned/cropped baseline and
+        current images, a MetricResult per stage (None for any stage skipped
+        via early_exit), and the combined Verdicts.
     """
     baseline_img = Image.open(io.BytesIO(baseline_bytes)).convert("RGBA")
     current_img = Image.open(io.BytesIO(current_bytes)).convert("RGBA")
@@ -265,9 +375,14 @@ def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: fl
 
 
 def get_gradient_magnitude(img):
-    """
-    Helper function to calculate gradient magnitude using a Prewitt filter.
-    img: 2D numpy array.
+    """Computes per-pixel gradient magnitude using a Prewitt filter.
+
+    Args:
+        img: 2D numpy array (grayscale image) with float-compatible values.
+
+    Returns:
+        A 2D numpy array, same shape as img, containing the gradient
+        magnitude (sqrt(grad_x**2 + grad_y**2)) at each pixel.
     """
     hx = np.array([[1/3, 0, -1/3], [1/3, 0, -1/3], [1/3, 0, -1/3]], dtype=np.float32)
     hy = hx.T
@@ -276,9 +391,19 @@ def get_gradient_magnitude(img):
     return np.sqrt(grad_x**2 + grad_y**2)
 
 def run_gmsm(img1, img2, patch_size=32):
-    """
-    Computes the GMSM metric and returns the score and a colored heatmap.
-    img1, img2: Grayscale images as numpy arrays.
+    """Computes the Gradient Magnitude Similarity Mean (GMSM) between two images.
+
+    Args:
+        img1: First grayscale image as a numpy array (e.g. baseline).
+        img2: Second grayscale image as a numpy array (e.g. current), same shape as img1.
+        patch_size: Side length, in pixels, of the blocks used to compute the
+            worst-patch score (see get_worst_patch_score).
+
+    Returns:
+        A tuple (gmsm_score, heatmap):
+            gmsm_score: Worst-patch deviation (1 - GMS) as a float; 0 means
+                identical structure, higher means more structural difference.
+            heatmap: RGB numpy array visualizing the deviation with a JET colormap.
     """
     img1 = img1.astype(np.float32)
     img2 = img2.astype(np.float32)
@@ -310,8 +435,20 @@ def run_gmsm(img1, img2, patch_size=32):
     return float(gmsm_score), heatmap_rgb
 
 def run_ssim(img1, img2, patch_size=32):
-    """
-    Computes SSIM and returns the score and a colored heatmap.
+    """Computes the Structural Similarity Index (SSIM) between two images.
+
+    Args:
+        img1: First grayscale image as a numpy array (e.g. baseline).
+        img2: Second grayscale image as a numpy array (e.g. current), same shape as img1.
+        patch_size: Side length, in pixels, of the blocks used to compute the
+            worst-patch score (see get_worst_patch_score).
+
+    Returns:
+        A tuple (ssim_score, heatmap):
+            ssim_score: Worst-patch SSIM value as a float in [-1, 1]; 1 means
+                identical structure, lower means more structural difference.
+            heatmap: RGB numpy array visualizing the per-pixel SSIM map with a
+                VIRIDIS colormap.
     """
     img1 = img1.astype(np.float32)
     img2 = img2.astype(np.float32)
@@ -331,8 +468,22 @@ def run_ssim(img1, img2, patch_size=32):
     return float(patch_score), heatmap_rgb
 
 def apply_mock_difference(image_bytes: bytes, mock_type: str):
-    """
-    Applies a mock difference to an image.
+    """Applies a synthetic, known-type difference to an image for testing thresholds.
+
+    Args:
+        image_bytes: Raw bytes of the source image (any Pillow-readable
+            format); converted to RGB before the mock difference is applied.
+        mock_type: Which artificial difference to apply:
+            "noise": adds Gaussian noise (std=5).
+            "blur": applies a slight Gaussian blur (radius=0.5).
+            "color": increases brightness by 3%.
+            "shift": shifts the image 1 pixel down and 1 pixel right.
+            "compression": re-encodes the image as JPEG at quality=40 to
+                introduce compression artifacts.
+            Any other value returns the image unchanged.
+
+    Returns:
+        PNG-encoded bytes of the modified image.
     """
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     
