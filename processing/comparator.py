@@ -219,7 +219,17 @@ def align_images(baseline_img, current_img, max_shift=5):
         
     return current_img
 
-def compare_images(baseline_bytes: bytes, current_bytes: bytes, pm_threshold: float = 0.1, pm_allowed: int = 0, gmsm_threshold: float = 0.05, ssim_threshold: float = 0.95, smoothing_radius: int = 11, patch_size: int = 32, early_exit: bool = False):
+def compare_images(
+    baseline_bytes: bytes,
+    current_bytes: bytes,
+    pm_threshold: float = 0.1,
+    pm_allowed: int = 0,
+    gmsm_threshold: float = 0.05,
+    ssim_threshold: float = 0.95,
+    smoothing_radius: int = 11,
+    patch_size: int = 32,
+    early_exit: bool = False,
+):
     """Runs the full visual regression comparison pipeline on two images.
 
     Compares baseline_bytes and current_bytes through up to four stages -
