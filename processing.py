@@ -1,12 +1,13 @@
-import io
 import base64
-from PIL import Image, ImageEnhance, ImageFilter
-import numpy as np
+import io
+from dataclasses import dataclass
+
 import cv2
+import numpy as np
+from PIL import Image, ImageEnhance, ImageFilter
 from pixelmatch.contrib.PIL import pixelmatch
 from skimage.metrics import structural_similarity as ssim
-from dataclasses import dataclass, asdict
-from typing import Optional, List
+
 
 @dataclass
 class MetricResult:
@@ -21,10 +22,10 @@ class MetricResult:
         flat_diff_pixels: Number of Pixelmatch-flagged pixels classified as flat
             color shifts rather than edges. Only populated for the Hybrid metric.
     """
-    score: Optional[float] = None
-    diff_image: Optional[str] = None
-    passed: Optional[bool] = None
-    flat_diff_pixels: Optional[int] = None # For hybrid
+    score: float | None = None
+    diff_image: str | None = None
+    passed: bool | None = None
+    flat_diff_pixels: int | None = None # For hybrid
 
 @dataclass
 class Verdicts:
@@ -39,9 +40,9 @@ class Verdicts:
             stages that were actually executed.
     """
     pixelmatch_only: bool = False
-    gmsm_only: Optional[bool] = None
-    ssim_only: Optional[bool] = None
-    hybrid_only: Optional[bool] = None
+    gmsm_only: bool | None = None
+    ssim_only: bool | None = None
+    hybrid_only: bool | None = None
     combined: bool = False
 
 @dataclass
@@ -60,9 +61,9 @@ class ComparisonResult:
     baseline_image: str
     current_image: str
     pixelmatch: MetricResult
-    gmsm: Optional[MetricResult]
-    ssim: Optional[MetricResult]
-    hybrid: Optional[MetricResult]
+    gmsm: MetricResult | None
+    ssim: MetricResult | None
+    hybrid: MetricResult | None
     verdicts: Verdicts
 
 
@@ -453,7 +454,7 @@ def run_ssim(img1, img2, patch_size=32):
     img1 = img1.astype(np.float32)
     img2 = img2.astype(np.float32)
     
-    score, diff = ssim(img1, img2, full=True, data_range=255)
+    _score, diff = ssim(img1, img2, full=True, data_range=255)
     
     # SSIM is now the min block mean (worst patch) instead of global mean
     patch_score = get_worst_patch_score(diff, patch_size=patch_size, find_min=True)

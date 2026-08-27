@@ -1,12 +1,13 @@
-from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, Response
-from fastapi.staticfiles import StaticFiles
-import uvicorn
-from processing import compare_images, apply_mock_difference
-import base64
-import subprocess
 import json
 import os
+import subprocess
+
+import uvicorn
+from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from processing import apply_mock_difference, compare_images
 
 app = FastAPI(title="Visual Regression Testing PoC")
 
