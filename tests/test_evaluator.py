@@ -7,10 +7,10 @@ from PIL import Image
 import io
 import glob
 
-# Import the processing module we want to test
+# Import the comparator module we want to test
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import processing
+from processing import comparator
 import dataclasses
 
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "output")
@@ -65,7 +65,7 @@ def assert_verdict(baseline_np, current_np, expected_pass: bool, test_name: str,
     early_exit = os.environ.get("VRT_EARLY_EXIT", "0") == "1"
     
     # Run the comparison
-    results = processing.compare_images(
+    results = comparator.compare_images(
         baseline_bytes, 
         current_bytes, 
         pm_threshold=0.1, 

@@ -7,7 +7,8 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from processing import apply_mock_difference, compare_images
+from processing.comparator import compare_images
+from processing.mock import apply_mock_difference
 
 app = FastAPI(title="Visual Regression Testing PoC")
 
