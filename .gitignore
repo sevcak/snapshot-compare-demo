@@ -41,3 +41,7 @@ Thumbs.db
 # Pytest and Test Outputs
 .pytest_cache/
 tests/output/
+
+# Test image fixtures
+tests/data/expected_pass/**
+tests/data/expected_fail/**
