@@ -1,8 +1,39 @@
 # Visual Regression Testing PoC
 
-This project is a fast, interactive Proof of Concept (PoC) web application for visual regression testing. It compares a baseline image against a current image using Pixelmatch, Gradient Magnitude Similarity Mean (GMSM), and Structural Similarity Index Measure (SSIM) to detect both subtle UI differences and structural regressions.
+**Snapshot comparison that tells real regressions apart from rendering noise.**
 
-It also includes a built-in "Mock Generator" to artificially simulate realistic image differences (like color shifts, 1-pixel shifts, blur, or noise) on an image to test how the two algorithms respond.
+A FastAPI web app and test dashboard that compares a baseline render against a new one. Plain pixel diffs
+fail whenever anti-aliasing or sub-pixel positioning changes, which makes snapshot tests flaky. This PoC runs
+each pair through a staged pipeline (Pixelmatch → GMSM → SSIM → gradient-masked Hybrid) so that a 0.3 px
+text shift passes while a moved, recoloured or changed element fails.
+
+![Two comparisons: rendering noise passes, a real regression fails](docs/img/hero.png)
+
+*Above: the same broadcast-style test graphic compared twice. On top, the text layers are shifted by 0.3 px:
+Pixelmatch flags 5,269 pixels, but the structural metrics and the Hybrid diff (anti-aliased edges in yellow,
+real colour changes in red) show nothing substantive, so the pipeline passes. Below, the lower third moved,
+its accent colour changed and the temperature changed, and every stage fails.*
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/slider.gif" alt="Before/after slider in the web UI"></td>
+<td width="50%"><img src="docs/img/ui-results.png" alt="Results view: verdicts, slider and heatmaps"></td>
+</tr>
+<tr>
+<td align="center"><sub>Interactive before/after slider</sub></td>
+<td align="center"><sub>Results view: per-stage verdicts and heatmaps</sub></td>
+</tr>
+</table>
+
+**Highlights**
+* Four-stage evaluation with an optional early exit, tweakable thresholds and a single final verdict.
+* Template-matching alignment and content cropping before comparison, so small offsets don't dominate.
+* Worst-patch GMSM/SSIM scores, so a small local regression isn't averaged away by a large unchanged image.
+* A Mock Generator (noise, blur, brightness shift, 1 px shift, compression) to probe how each metric reacts.
+* A `pytest` suite with a browser dashboard that renders heatmaps for any test whose verdict is unexpected.
+
+All images above are produced by the app itself from an original synthetic test scene
+(`docs/showcase/`); see [Regenerating the README images](#regenerating-the-readme-images).
 
 ## The Evaluation Pipeline
 
@@ -48,10 +79,9 @@ Follow these steps to reproduce the environment and launch the application local
 ### 1. Clone the repository
 First, clone the repository to your local machine and navigate into the project folder:
 ```bash
-git clone <repository-url>
+git clone https://github.com/sevcak/snapshot-compare-demo.git
 cd snapshot-compare-demo
 ```
-*(Replace `<repository-url>` with the actual URL of this repository).*
 
 ### 2. Set up a virtual environment
 It is highly recommended to run this project inside an isolated Python virtual environment to avoid dependency conflicts.
@@ -104,3 +134,17 @@ You can easily extend the test suite with your own images.
 * Drop pairs of images (`*_base.png` and `*_current.png`) into the `tests/data/expected_pass/` directory to assert they should pass the algorithm threshold.
 * Drop pairs of images into the `tests/data/expected_fail/` directory to assert they should fail.
 * Sub-folders are supported and will automatically define the test's display name on the dashboard!
+
+## Regenerating the README images
+
+The showcase images come from `docs/showcase/`: a hand-written HTML test graphic (`scene.html`, all names
+and text made up) rendered with Playwright, then run through `compare_images` and the web UI.
+
+```bash
+pip install playwright        # plus `playwright install chromium`, or set CHROMIUM_PATH to a local Chromium
+python docs/showcase/render_scenes.py   # baseline / noise / regression renders
+python docs/showcase/run_compare.py     # pipeline scores and diff images
+python docs/showcase/make_hero.py       # docs/img/hero.png
+uvicorn main:app --port 8765 &          # the UI must be running for the next step
+python docs/showcase/capture_ui.py      # docs/img/ui-results.png and docs/img/slider.gif
+```

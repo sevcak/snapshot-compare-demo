@@ -47,3 +47,6 @@ tests/data/expected_pass/**
 tests/data/expected_fail/**
 !tests/data/expected_pass/.gitkeep
 !tests/data/expected_fail/.gitkeep
+
+# Showcase render intermediates
+docs/showcase/out/

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;background:#fff;}
+  body{width:960px;height:540px;position:relative;font-family:"DejaVu Sans",Arial,sans-serif;
+       background:linear-gradient(160deg,#1d2b4a 0%,#2f4f7a 55%,#6d8fb3 100%);overflow:hidden}
+  .sun{position:absolute;right:120px;top:70px;width:110px;height:110px;border-radius:50%;background:#ffd36b;opacity:.9}
+  .hill{position:absolute;bottom:-160px;left:-80px;width:700px;height:360px;border-radius:50%;background:#20354f}
+  .hill2{position:absolute;bottom:-200px;right:-120px;width:800px;height:380px;border-radius:50%;background:#2a4463}
+  .bug{position:absolute;top:28px;left:32px;color:#fff;font-weight:700;font-size:18px;letter-spacing:2px;
+       background:rgba(0,0,0,.35);padding:6px 12px;border-radius:4px}
+  .live{display:inline-block;background:#e23b3b;padding:2px 6px;margin-right:8px;border-radius:3px}
+  .l3{position:absolute;left:var(--x,60px);bottom:70px;width:620px;}
+  .name{background:var(--accent,#f2a516);color:#14213d;font-weight:800;font-size:30px;padding:10px 20px;display:inline-block}
+  .title{background:#fff;color:#14213d;font-size:20px;padding:8px 20px;width:560px}
+  .ticker{position:absolute;left:0;right:0;bottom:0;height:38px;background:#0d1626;color:#dfe7f2;font-size:17px;
+          line-height:38px;padding-left:24px;white-space:nowrap}
+  .ticker b{color:var(--accent,#f2a516)}
+  .temp{position:absolute;right:48px;bottom:70px;background:rgba(13,22,38,.85);color:#fff;padding:14px 20px;border-radius:6px;text-align:center}
+  .temp .v{font-size:44px;font-weight:800}
+  .temp .c{font-size:14px;color:#b8c6da}
+</style></head><body>
+  <div class="sun"></div><div class="hill2"></div><div class="hill"></div>
+  <div class="bug"><span class="live">LIVE</span>CHANNEL 7</div>
+  <div class="l3"><div class="name">ALEX MORGAN</div><div class="title">Meteorologist · Weekend forecast</div></div>
+  <div class="temp"><div class="v" id="t">21°</div><div class="c">BRNO · PARTLY CLOUDY</div></div>
+  <div class="ticker"><b>WEATHER</b> &nbsp; Sunny spells in the afternoon &nbsp;·&nbsp; <b>TRAFFIC</b> &nbsp; Ring road clear &nbsp;·&nbsp; <b>SPORT</b> &nbsp; Kick-off at 18:00</div>
+</body></html>
